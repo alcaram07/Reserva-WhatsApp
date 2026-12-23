@@ -26,9 +26,9 @@ def http(method, url, body=None, headers=None, timeout=90):
         req.add_header("Content-Type", "application/json")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status, dict(r.headers), r.read().decode("utf-8", "replace")
+            return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers), e.read().decode("utf-8", "replace")
+        return e.code, {k.lower(): v for k, v in e.headers.items()}, e.read().decode("utf-8", "replace")
 
 
 def check(nombre, ok, detalle=""):
@@ -48,11 +48,11 @@ check(f"/health responde 200 ({time.time() - t0:.0f} s)", s == 200, (s, b[:100])
 
 s, h, _ = http("OPTIONS", API + "/api/auth/login", headers={
     "Origin": FRONT, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"})
-check("CORS permite el origen del frontend", h.get("Access-Control-Allow-Origin") == FRONT, (s, h.get("Access-Control-Allow-Origin")))
+check("CORS permite el origen del frontend", h.get("access-control-allow-origin") == FRONT, (s, h.get("access-control-allow-origin")))
 
 s, h, _ = http("OPTIONS", API + "/api/auth/login", headers={
     "Origin": "https://sitio-malo.example", "Access-Control-Request-Method": "POST"})
-check("CORS NO permite otros orígenes", not h.get("Access-Control-Allow-Origin"), h.get("Access-Control-Allow-Origin"))
+check("CORS NO permite otros orígenes", not h.get("access-control-allow-origin"), h.get("access-control-allow-origin"))
 
 s, _, b = http("GET", API + "/api/b/esta-barberia-no-existe")
 check("slug inexistente -> 404 con {error}", s == 404 and "error" in b, (s, b[:100]))
