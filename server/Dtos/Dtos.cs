@@ -40,6 +40,10 @@ public record CrearBarberiaRequest(
     [Required, EmailAddress, MaxLength(200)] string AdminEmail,
     [Required, MinLength(8), MaxLength(200)] string AdminPassword);
 
+public record EditarBarberiaRequest(
+    [Required] string Slug,
+    [Required, EmailAddress, MaxLength(200)] string AdminEmail);
+
 public record CambiarPasswordRequest([Required, MinLength(8), MaxLength(200)] string Password);
 
 public record ActivaRequest(bool Activa);
