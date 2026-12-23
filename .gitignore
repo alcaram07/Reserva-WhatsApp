@@ -28,3 +28,12 @@ obj/
 .vscode/
 *.swp
 *.bak
+
+# Bases de datos locales (SQLite)
+*.db
+*.db-shm
+*.db-wal
+
+# Secretos locales
+appsettings.Local.json
+.env
