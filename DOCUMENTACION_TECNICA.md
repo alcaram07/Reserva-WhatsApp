@@ -77,11 +77,24 @@ En Development, `server/appsettings.Development.json` trae credenciales **solo d
 ## 🚀 Despliegue
 
 ### Objetivo: una sola instancia
-1. **Neon:** usar una base **vacía** (el esquema nuevo no es compatible con el anterior; los datos previos eran de prueba). Para reutilizar una existente: `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`.
-2. **Render:** un único Web Service (Docker, `server/Dockerfile`) con las variables de la tabla de arriba.
-3. **Vercel:** un único proyecto con `VITE_API_URL` apuntando a ese backend. Borrar el segundo proyecto y el segundo servicio de Render.
-4. `git push origin main` despliega ambos. Primer arranque: crea el esquema y el superadmin.
-5. Con el plan gratuito de Render el servicio se duerme: la primera petición tarda ~15-20 s (la página pública avisa al usuario).
+Se conserva la **instancia A**: proyecto Vercel `reserva-whats-app` (`https://reserva-whats-app.vercel.app`) y su backend en Render (`https://reserva-whatsapp.onrender.com`). Se elimina la instancia B (`reserva-whats-app-lhnv` y `reserva-whatsapp-jv`).
+
+**Checklist (en este orden).** Los secretos se generan aparte y se pegan en el panel de Render a mano; no van al repo.
+
+1. **Render, servicio de la instancia A → Environment.** Agregar:
+   - `JWT_SECRET` (≥ 32 caracteres aleatorios), `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` (≥ 8).
+   - `CORS_ORIGINS` = `https://reserva-whats-app.vercel.app`
+   - Confirmar que siguen `ASPNETCORE_ENVIRONMENT=Production`, `PORT=8080` y `DATABASE_URL`.
+2. **Vercel, `reserva-whats-app` → Environment Variables:** `VITE_API_URL` debe ser `https://reserva-whatsapp.onrender.com` (sin barra final). Ya lo es, pero Vercel oculta el valor: verificarlo o volver a guardarlo.
+3. **Neon:** la base de datos que usa el servicio A debe quedar **vacía** (el esquema nuevo no es compatible con el anterior y los datos eran de prueba). En el SQL Editor de Neon: `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`. *Hacerlo justo antes del paso 4: desde ese momento el backend viejo deja de funcionar.*
+4. **Mergear el PR a `main`.** Render y Vercel despliegan solos. En el primer arranque el backend crea el esquema y el superadmin. Si falta `JWT_SECRET` el servicio no levanta y el log de Render lo dice.
+5. **Comprobar:** `SUPERADMIN_EMAIL=... SUPERADMIN_PASSWORD=... python server/scripts/smoke_deploy.py https://reserva-whatsapp.onrender.com https://reserva-whats-app.vercel.app` (solo lectura; puede tardar ~1 min si Render está dormido).
+6. **Primer uso:** entrar a `/super`, crear la primera barbería y probar su `/b/<slug>`.
+7. **Limpieza (cuando todo funcione):** borrar el proyecto Vercel `reserva-whats-app-lhnv`, el servicio Render `reserva-whatsapp-jv` y su base de Neon (si es una distinta). Quitar `SUPERADMIN_PASSWORD` de Render si se prefiere (solo se usa mientras no exista un superadmin).
+
+**Si algo sale mal:** el despliegue anterior sigue disponible en el historial de Render/Vercel (*Rollback*), pero la base ya habrá sido vaciada: como eran datos de prueba, se vuelve a empezar desde el paso 6.
+
+Con el plan gratuito de Render el servicio se duerme: la primera petición tarda ~15-20 s (la página pública avisa al usuario).
 
 ### Estado verificado el 2026-12-23 (ANTES de unificar)
 Había **dos instalaciones independientes** que simulaban dos clientes:
