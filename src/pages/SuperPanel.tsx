@@ -33,6 +33,9 @@ function Gestion({ email, onSalir }: { email: string; onSalir: () => void }) {
   const [form, setForm] = useState(vacio)
   const [creando, setCreando] = useState(false)
   const [mostrarForm, setMostrarForm] = useState(false)
+  const [editando, setEditando] = useState<BarberiaResumen | null>(null)
+  const [formEdit, setFormEdit] = useState({ slug: '', adminEmail: '' })
+  const [guardando, setGuardando] = useState(false)
 
   async function ejecutar(ruta: string, method: 'POST' | 'PUT', body: unknown, mensajeOk: string) {
     try {
@@ -57,6 +60,26 @@ function Gestion({ email, onSalir }: { email: string; onSalir: () => void }) {
     }
   }
 
+  function abrirEdicion(b: BarberiaResumen) {
+    setMostrarForm(false)
+    setEditando(b)
+    setFormEdit({ slug: b.slug, adminEmail: b.adminEmail ?? '' })
+  }
+
+  async function guardarEdicion(e: FormEvent) {
+    e.preventDefault()
+    if (!editando) return
+    setGuardando(true)
+    const ok = await ejecutar(
+      `/api/super/barberias/${editando.id}`,
+      'PUT',
+      { slug: formEdit.slug.trim().toLowerCase(), adminEmail: formEdit.adminEmail.trim() },
+      'Barbería actualizada',
+    )
+    setGuardando(false)
+    if (ok) setEditando(null)
+  }
+
   function cambiarPassword(b: BarberiaResumen) {
     // Se pide por prompt a propósito: es una acción puntual del superadmin y no debe quedar en el estado de React.
     const nueva = window.prompt(`Nueva contraseña para el admin de "${b.nombre}" (mínimo 8 caracteres):`)
@@ -71,7 +94,7 @@ function Gestion({ email, onSalir }: { email: string; onSalir: () => void }) {
       <main className="main-content">
         <div className="admin-header">
           <h2>Clientes</h2>
-          <button className="btn-primary btn-auto" onClick={() => setMostrarForm((v) => !v)}><Plus size={18} /> Nueva barbería</button>
+          <button className="btn-primary btn-auto" onClick={() => { setEditando(null); setMostrarForm((v) => !v) }}><Plus size={18} /> Nueva barbería</button>
         </div>
 
         {mostrarForm && (
@@ -96,6 +119,27 @@ function Gestion({ email, onSalir }: { email: string; onSalir: () => void }) {
           </form>
         )}
 
+        {editando && (
+          <form className="config-card" onSubmit={guardarEdicion}>
+            <h3>Editar «{editando.nombre}»</h3>
+            <div className="form-group">
+              <label htmlFor="e-slug">Slug (enlace: /b/<em>slug</em>)</label>
+              <input id="e-slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={3} maxLength={40} value={formEdit.slug} onChange={(e) => setFormEdit({ ...formEdit, slug: e.target.value })} />
+              {formEdit.slug.trim().toLowerCase() !== editando.slug && (
+                <p className="texto-suave">Si lo cambias, el enlace <strong>/b/{editando.slug}</strong> dejará de funcionar y quien tenga la sesión abierta tendrá que volver a entrar.</p>
+              )}
+            </div>
+            <div className="form-group">
+              <label htmlFor="e-email">Email del administrador</label>
+              <input id="e-email" type="email" required maxLength={200} value={formEdit.adminEmail} onChange={(e) => setFormEdit({ ...formEdit, adminEmail: e.target.value })} />
+            </div>
+            <div className="acciones">
+              <button type="submit" className="btn-primary btn-auto" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
+              <button type="button" className="btn-icon" onClick={() => setEditando(null)}>Cancelar</button>
+            </div>
+          </form>
+        )}
+
         {barberias.error && <p className="error-message" role="alert">{barberias.error}</p>}
         {!barberias.data && !barberias.error && <p className="texto-suave">Cargando…</p>}
         {barberias.data && (
@@ -115,6 +159,7 @@ function Gestion({ email, onSalir }: { email: string; onSalir: () => void }) {
                       <button className="btn-icon" onClick={() => void ejecutar(`/api/super/barberias/${b.id}/activa`, 'PUT', { activa: !b.activa }, b.activa ? 'Barbería desactivada' : 'Barbería activada')}>
                         {b.activa ? 'Desactivar' : 'Activar'}
                       </button>
+                      <button className="btn-icon" onClick={() => abrirEdicion(b)}>Editar</button>
                       <button className="btn-icon" onClick={() => cambiarPassword(b)}>Cambiar contraseña</button>
                     </td>
                   </tr>

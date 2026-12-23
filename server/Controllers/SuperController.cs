@@ -59,6 +59,39 @@ public class SuperController : ControllerBase
         return Ok(new { barberia.Id, barberia.Slug, barberia.Nombre, barberia.Activa });
     }
 
+    /// <summary>Corrige el slug (enlace público) y el email del admin. El token usa el id de la barbería, no el slug.</summary>
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Editar(int id, [FromBody] EditarBarberiaRequest request)
+    {
+        var slug = request.Slug.Trim().ToLowerInvariant();
+        var errorSlug = SlugRules.Validar(slug);
+        if (errorSlug is not null) return BadRequest(new { error = errorSlug });
+        var email = request.AdminEmail.Trim().ToLowerInvariant();
+
+        var barberia = await _db.Barberias.FindAsync(id);
+        if (barberia is null) return NotFound(new { error = "Barbería no encontrada." });
+        var admin = await _db.Usuarios.FirstOrDefaultAsync(u => u.BarberiaId == id && u.Rol == Roles.Admin);
+        if (admin is null) return NotFound(new { error = "La barbería no tiene usuario admin." });
+
+        if (await _db.Barberias.AnyAsync(b => b.Slug == slug && b.Id != id))
+            return Conflict(new { error = "Ya existe una barbería con ese slug." });
+        if (await _db.Usuarios.AnyAsync(u => u.Email == email && u.Id != admin.Id))
+            return Conflict(new { error = "Ya existe un usuario con ese email." });
+
+        barberia.Slug = slug;
+        admin.Email = email;
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Carrera con otro alta/edición: los índices únicos de Slug y Email son la última defensa.
+            return Conflict(new { error = "El slug o el email ya están en uso." });
+        }
+        return Ok(new { barberia.Id, barberia.Slug, adminEmail = admin.Email });
+    }
+
     [HttpPut("{id:int}/activa")]
     public async Task<IActionResult> SetActiva(int id, [FromBody] ActivaRequest request)
     {
