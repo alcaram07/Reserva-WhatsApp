@@ -1,136 +1,166 @@
+using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using ReservaBackend.Data;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.IdentityModel.Tokens;
 using Npgsql;
-
-Console.WriteLine("[BOOT] Iniciando aplicación...");
+using ReservaBackend.Auth;
+using ReservaBackend.Data;
+using ReservaBackend.Tenancy;
 
 var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
 
-// 1. Agregar controladores
-builder.Services.AddControllers();
-builder.Services.AddOpenApi();
-
-// 2. Configurar Base de Datos
-var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
+// --- Base de datos: PostgreSQL si hay DATABASE_URL (producción), SQLite en local ---
+var databaseUrl = config["DATABASE_URL"];
+var usarPostgres = !string.IsNullOrEmpty(databaseUrl) &&
+                   (databaseUrl.StartsWith("postgres://") || databaseUrl.StartsWith("postgresql://"));
 string connectionString;
 
-if (!string.IsNullOrEmpty(databaseUrl) && (databaseUrl.StartsWith("postgres://") || databaseUrl.StartsWith("postgresql://")))
+if (usarPostgres)
 {
-    // Asegurar que use postgres:// para el parser de Uri si viene como postgresql://
-    var formattedUrl = databaseUrl.Replace("postgresql://", "postgres://");
-    var databaseUri = new Uri(formattedUrl);
-    var userInfo = databaseUri.UserInfo.Split(':');
-    var dbName = databaseUri.AbsolutePath.TrimStart('/');
-    if (string.IsNullOrEmpty(dbName)) dbName = "neondb"; // Valor por defecto en Neon
-    
-    var npgsqlBuilder = new NpgsqlConnectionStringBuilder
+    var uri = new Uri(databaseUrl!.Replace("postgresql://", "postgres://"));
+    var userInfo = uri.UserInfo.Split(':', 2);
+    connectionString = new NpgsqlConnectionStringBuilder
     {
-        Host = databaseUri.Host,
-        Port = databaseUri.Port > 0 ? databaseUri.Port : 5432,
-        Database = dbName,
-        Username = userInfo[0],
+        Host = uri.Host,
+        Port = uri.Port > 0 ? uri.Port : 5432,
+        Database = string.IsNullOrEmpty(uri.AbsolutePath.Trim('/')) ? "neondb" : uri.AbsolutePath.Trim('/'),
+        Username = Uri.UnescapeDataString(userInfo[0]),
         Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "",
         SslMode = SslMode.Require,
-        TrustServerCertificate = true,
         Pooling = true,
         KeepAlive = 30,
-        IncludeErrorDetail = true
-    };
-    connectionString = npgsqlBuilder.ToString();
-    Console.WriteLine("[BOOT] Usando PostgreSQL (Neon)");
+    }.ToString();
 }
 else
 {
-    connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=barberia.db";
-    Console.WriteLine("[BOOT] Usando SQLite local");
+    connectionString = config.GetConnectionString("DefaultConnection") ?? "Data Source=barberia.db";
 }
 
+builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddDbContext<ReservaDbContext>(options =>
 {
-    if (connectionString.Contains("Host="))
+    if (usarPostgres)
     {
         options.UseNpgsql(connectionString);
     }
     else
     {
         options.UseSqlite(connectionString);
+        // Las migraciones se generan contra PostgreSQL, así que su snapshot nunca coincide al 100% con el modelo
+        // de SQLite. La comprobación se mantiene activa en PostgreSQL, que es donde importa.
+        options.ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
     }
-    
-    // Ignorar advertencia de cambios pendientes para evitar el FATAL ERROR en .NET 9
-    options.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
 });
 
-// 3. Configurar CORS (Simplificado para máxima compatibilidad)
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowAll", policy =>
+// --- Autenticación (JWT) ---
+var jwtSecret = config["JWT_SECRET"] ?? config["Jwt:Key"];
+if (string.IsNullOrEmpty(jwtSecret) || jwtSecret.Length < 32)
+    throw new InvalidOperationException("Falta JWT_SECRET (mínimo 32 caracteres). Definila como variable de entorno.");
+
+var tokens = new TokenService(jwtSecret);
+builder.Services.AddSingleton(tokens);
+builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
     {
-        policy.AllowAnyOrigin()
-              .AllowAnyHeader()
-              .AllowAnyMethod();
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = tokens.Key,
+            NameClaimType = "sub",
+            RoleClaimType = TokenService.ClaimRole,
+            ClockSkew = TimeSpan.FromMinutes(1),
+        };
     });
+builder.Services.AddAuthorization();
+
+builder.Services.AddScoped<TenantPorSlugFilter>();
+builder.Services.AddScoped<TenantPorClaimFilter>();
+
+// --- CORS: solo los orígenes del frontend ---
+var origenes = (config["CORS_ORIGINS"] ?? "")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Select(o => o.TrimEnd('/'))
+    .ToList();
+if (builder.Environment.IsDevelopment())
+    origenes.AddRange(new[] { "http://localhost:5173", "http://127.0.0.1:5173" });
+
+builder.Services.AddCors(o => o.AddPolicy("Frontend", p =>
+    p.WithOrigins(origenes.Distinct().ToArray()).AllowAnyHeader().AllowAnyMethod()));
+
+// --- Límite de peticiones (por IP) en login y en reservas públicas ---
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Render/Vercel están delante del servicio: se confía en su cabecera X-Forwarded-For.
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+var limiteLogin = config.GetValue("RateLimit:Login", 10);
+var limiteReservas = config.GetValue("RateLimit:Reservas", 20);
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = limiteLogin, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("reservas", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = limiteReservas, Window = TimeSpan.FromMinutes(1) }));
+});
+
+builder.Services.AddControllers().ConfigureApiBehaviorOptions(o =>
+{
+    // Errores de validación con el mismo formato que el resto de la API: { "error": "..." }
+    o.InvalidModelStateResponseFactory = ctx =>
+    {
+        var campos = ctx.ModelState.Where(e => e.Value?.Errors.Count > 0).Select(e => e.Key).Where(k => k != "").ToList();
+        var propios = ctx.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)
+            .FirstOrDefault(m => !string.IsNullOrEmpty(m) && !m.StartsWith("The ") && !m.StartsWith("A non-empty"));
+        var mensaje = propios ?? (campos.Count > 0 ? $"Datos inválidos: {string.Join(", ", campos)}." : "Datos inválidos.");
+        return new BadRequestObjectResult(new { error = mensaje });
+    };
 });
 
 var app = builder.Build();
 
-// Middleware de Logs para diagnosticar en Render
-app.Use(async (context, next) => {
-    Console.WriteLine($"[REQ] {context.Request.Method} {context.Request.Path}");
-    await next();
-});
+app.UseForwardedHeaders();
+app.UseExceptionHandler(handler => handler.Run(async ctx =>
+{
+    ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
+    await ctx.Response.WriteAsJsonAsync(new { error = "Error interno del servidor." });
+}));
 
-app.UseCors("AllowAll");
+if (!usarPostgres && !app.Environment.IsDevelopment())
+    app.Logger.LogWarning("Usando SQLite fuera de desarrollo.");
+if (origenes.Count == 0)
+    app.Logger.LogWarning("CORS_ORIGINS no está definida: el navegador bloqueará las llamadas desde el frontend.");
 
-// --- INICIALIZACIÓN CRÍTICA DE BASE DE DATOS ---
+// --- Migraciones y datos iniciales (si fallan, el servicio no arranca: mejor que quedar a medias) ---
 using (var scope = app.Services.CreateScope())
 {
-    var services = scope.ServiceProvider;
-    try 
-    {
-        var context = services.GetRequiredService<ReservaDbContext>();
-        Console.WriteLine("[BOOT] Aplicando migraciones...");
-        try {
-            context.Database.Migrate();
-            Console.WriteLine("[BOOT] Base de datos actualizada con éxito");
-        } catch (Exception) {
-            Console.WriteLine("[BOOT] Migración automática falló (probablemente tablas ya existentes). Iniciando auto-reparación...");
-            
-            // Lógica de auto-reparación: Crear tabla de barberos manualmente si no existe
-            var conn = context.Database.GetDbConnection();
-            await conn.OpenAsync();
-            using var cmd = conn.CreateCommand();
-            
-            // 1. Crear tabla Barberos si no existe
-            cmd.CommandText = @"CREATE TABLE IF NOT EXISTS ""Barberos"" (
-                ""Id"" SERIAL PRIMARY KEY,
-                ""Nombre"" TEXT NOT NULL,
-                ""Especialidad"" TEXT NOT NULL
-            );";
-            await cmd.ExecuteNonQueryAsync();
-
-            // 2. Añadir columna Barbero a Reservas si no existe
-            try {
-                cmd.CommandText = @"ALTER TABLE ""Reservas"" ADD COLUMN ""Barbero"" TEXT DEFAULT '';";
-                await cmd.ExecuteNonQueryAsync();
-            } catch { /* Ignorar si la columna ya existe */ }
-            
-            Console.WriteLine("[BOOT] Auto-reparación completada");
-        }
-        Console.WriteLine("[BOOT] Base de datos lista para operar");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"[FATAL ERROR] Fallo al conectar con la DB: {ex.Message}");
-    }
+    var db = scope.ServiceProvider.GetRequiredService<ReservaDbContext>();
+    app.Logger.LogInformation("Aplicando migraciones ({Proveedor})...", usarPostgres ? "PostgreSQL" : "SQLite");
+    await db.Database.MigrateAsync();
+    await DbSeeder.SeedAsync(scope.ServiceProvider, config, app.Logger);
 }
 
-app.UseCors("AllowAll");
+app.UseRateLimiter();
+app.UseCors("Frontend");
+app.UseAuthentication();
 app.UseAuthorization();
 
-// Endpoint de salud para evitar que Render se duerma
 app.MapGet("/health", () => Results.Ok("Server is alive"));
-
 app.MapControllers();
 
-Console.WriteLine("[BOOT] Servidor listo para recibir clientes");
 app.Run();

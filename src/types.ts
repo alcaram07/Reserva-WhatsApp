@@ -1,0 +1,72 @@
+export interface Servicio {
+  id: number
+  nombre: string
+  precio: string
+  duracion: string
+}
+
+export interface Barbero {
+  id: number
+  nombre: string
+  especialidad: string
+}
+
+export interface Horario {
+  id: number
+  hora: string
+}
+
+/** Todo lo que la página pública de una barbería necesita, en una sola respuesta. */
+export interface BarberiaInfo {
+  slug: string
+  nombreNegocio: string
+  whatsapp: string
+  prefijo: string
+  capacidad: number
+  servicios: Servicio[]
+  barberos: Barbero[]
+  horarios: Horario[]
+}
+
+export interface Ocupacion {
+  hora: string
+  cantidad: number
+}
+
+export interface Reserva {
+  id: number
+  nombre: string
+  telefono: string
+  servicio: string
+  barbero: string
+  fecha: string
+  hora: string
+}
+
+export interface ConfigAdmin {
+  nombreNegocio: string
+  whatsapp: string
+  prefijo: string
+  capacidad: number
+  slug: string
+}
+
+export interface BarberiaResumen {
+  id: number
+  slug: string
+  nombre: string
+  activa: boolean
+  fechaCreacion: string
+  adminEmail: string | null
+  reservas: number
+}
+
+export type Rol = 'admin' | 'superadmin'
+
+export interface Session {
+  token: string
+  rol: Rol
+  email: string
+  slug: string | null
+  nombreNegocio: string | null
+}

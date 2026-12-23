@@ -19,11 +19,11 @@ COPY --from=build /app/out .
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 RUN apk add --no-cache icu-libs icu-data-full
 
-# Asegurar que SQLite tenga permisos de escritura (fallback)
-RUN touch reservas.db && chmod 666 reservas.db
-
 # Exponer el puerto
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
+
+# No correr como root (la imagen aspnet ya trae el usuario "app")
+USER $APP_UID
 
 ENTRYPOINT ["dotnet", "ReservaBackend.dll"]
