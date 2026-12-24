@@ -153,7 +153,7 @@ function Gestion({ email, onSalir }: { email: string; onSalir: () => void }) {
 
         {!mostrarForm && !creada && (
           <p className="texto-suave">
-            Cómo se usa: 1) creá la barbería, 2) con <strong>Entrar como admin</strong> completá sus barberos, servicios y horarios,
+            Cómo se usa: 1) creá la barbería, 2) con <strong>Configurar barberos y servicios</strong> completá sus barberos, servicios y horarios,
             3) compartí el enlace para clientes. El dueño después entra solo desde la portada con su email y contraseña.
           </p>
         )}
@@ -177,9 +177,9 @@ function Gestion({ email, onSalir }: { email: string; onSalir: () => void }) {
               <dd>{creada.adminEmail}</dd>
             </dl>
             <p>La contraseña es la que acabás de definir: pasásela al dueño por un canal seguro, no por un mensaje abierto.</p>
-            <p><strong>Próximos pasos:</strong> entrá como admin para revisar servicios, horarios y WhatsApp, y después compartí el enlace para clientes.</p>
+            <p><strong>Próximos pasos:</strong> configurá los barberos, servicios, horarios y WhatsApp, y después compartí el enlace para clientes.</p>
             <div className="acciones">
-              <button className="btn-primary btn-auto" onClick={() => void entrar(creada.id)}>Entrar como admin</button>
+              <button className="btn-primary btn-auto" onClick={() => void entrar(creada.id)}>Configurar barberos y servicios</button>
               <button className="btn-icon" onClick={() => setCreada(null)}>Cerrar</button>
             </div>
           </div>
@@ -243,7 +243,11 @@ function Gestion({ email, onSalir }: { email: string; onSalir: () => void }) {
                 {barberias.data.length === 0 && <tr><td colSpan={6}>Todavía no hay barberías.</td></tr>}
                 {barberias.data.map((b) => (
                   <tr key={b.id}>
-                    <td>{b.nombre}</td>
+                    <td>
+                      {b.activa
+                        ? <button type="button" className="enlace-boton" onClick={() => void entrar(b.id)} title="Abrir el panel de esta barbería">{b.nombre}</button>
+                        : b.nombre}
+                    </td>
                     <td className="enlaces-barberia">
                       <Link to={`/b/${b.slug}`}>/b/{b.slug}</Link>
                     </td>
@@ -251,8 +255,8 @@ function Gestion({ email, onSalir }: { email: string; onSalir: () => void }) {
                     <td>{b.reservas}</td>
                     <td><span className={`estado ${b.activa ? 'activa' : 'inactiva'}`}>{b.activa ? 'Activa' : 'Desactivada'}</span></td>
                     <td className="acciones">
-                      <button className="btn-icon btn-entrar" onClick={() => void entrar(b.id)} disabled={!b.activa} title={b.activa ? undefined : 'Reactivá la barbería para entrar'}>
-                        Entrar como admin
+                      <button type="button" className="btn-primary btn-auto btn-configurar" onClick={() => void entrar(b.id)} disabled={!b.activa} title={b.activa ? 'Entrás al panel de esta barbería como administrador' : 'Reactivá la barbería para entrar'}>
+                        Configurar barberos y servicios
                       </button>
                       <button className="btn-icon" onClick={() => abrirEdicion(b)}>Editar</button>
                       <button className="btn-icon" onClick={() => void ejecutar(`/api/super/barberias/${b.id}/activa`, 'PUT', { activa: !b.activa }, b.activa ? 'Barbería desactivada' : 'Barbería activada')}>
