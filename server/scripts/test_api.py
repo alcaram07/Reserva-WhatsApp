@@ -263,6 +263,17 @@ check("alta sin barbero sigue siendo válida", s == 200 and call("GET", "/api/b/
 check("alta con barbero de nombre corto -> 400", call("POST", "/api/super/barberias", {"nombre": "Barbería E", "slug": "barberia-e", "adminEmail": "e@local.test", "adminPassword": "ClaveE#2026x", "barbero": "x"}, tok_super)[0] == 400)
 check("tras el 400 no se creó barberia-e", call("GET", "/api/b/barberia-e")[0] == 404)
 
+print("== Estado de configuración en el listado")
+s, lista = call("GET", "/api/super/barberias", token=tok_super)
+por_slug = {b["slug"]: b for b in lista}
+c, d, demo = por_slug["barberia-c"], por_slug["barberia-d"], por_slug["demo"]
+check("el listado trae los contadores y el WhatsApp", all(k in c for k in ("barberos", "servicios", "horarios", "whatsappConfigurado")), c)
+check("C: 1 barbero, 3 servicios, 6 horarios, sin WhatsApp", (c["barberos"], c["servicios"], c["horarios"], c["whatsappConfigurado"]) == (1, 3, 6, False), c)
+check("D (sin barbero): 0 barberos", d["barberos"] == 0, d)
+check("demo tiene WhatsApp configurado", demo["whatsappConfigurado"] is True, demo)
+pub = call("GET", "/api/b/demo")[1]
+check("los contadores de demo coinciden con lo que ve el público", (demo["barberos"], demo["servicios"]) == (len(pub["barberos"]), len(pub["servicios"])), (demo, pub))
+
 print("== Entrar a una barbería desactivada")
 s, lista = call("GET", "/api/super/barberias", token=tok_super)
 idd = [b for b in lista if b["slug"] == "barberia-d"][0]["id"]

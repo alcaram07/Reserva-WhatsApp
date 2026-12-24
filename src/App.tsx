@@ -5,6 +5,7 @@ import Acceso from './pages/Acceso'
 import AdminPanel from './pages/AdminPanel'
 import Landing from './pages/Landing'
 import Reservar from './pages/Reservar'
+import SuperFicha from './pages/SuperFicha'
 import SuperPanel from './pages/SuperPanel'
 import './App.css'
 
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="/b/:slug/admin" element={<Navigate to="/admin" replace />} />
             <Route path="/acceso" element={<Acceso />} />
             <Route path="/super" element={<SuperPanel />} />
+            <Route path="/super/barberias/:id" element={<SuperFicha />} />
             <Route path="*" element={<NoEncontrada />} />
           </Routes>
         </ToastProvider>
