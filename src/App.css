@@ -231,11 +231,36 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .datos-creada { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0; align-items: center; }
 .datos-creada dt { font-weight: 600; }
 .datos-creada dd { margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; word-break: break-all; }
-.enlaces-barberia { display: flex; flex-direction: column; gap: 4px; }
-.btn-entrar:not(:disabled) { color: var(--secondary-color); font-weight: 600; }
 .btn-icon:disabled { opacity: 0.45; cursor: not-allowed; }
 .admin-table td input { width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.95rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.btn-configurar { flex-basis: 100%; justify-content: center; white-space: normal; text-align: center; font-size: 0.9rem; padding: 8px 12px; }
-.btn-configurar:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Panel de plataforma: tarjetas por barbería, alta en pasos y ficha */
+.barberias-lista { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.barberia-card { border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; background: var(--bg-card); display: flex; flex-direction: column; gap: 8px; }
+.barberia-card.desactivada { background: #f8fafc; }
+.barberia-card-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.barberia-card h3, .ficha h3 { font-size: 1.1rem; }
+.estado-config { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; font-weight: 600; margin: 0; }
+.estado-config.lista { color: #128C7E; }
+.estado-config.falta { color: #a35a00; }
+.enlace-copiable { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.nueva-barberia { margin-bottom: 20px; }
+.pasos-alta { list-style: none; display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; padding: 0; }
+.pasos-alta li { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--text-muted); }
+.pasos-alta li > span { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border-color); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; }
+.pasos-alta li.actual { color: var(--text-main); font-weight: 600; }
+.pasos-alta li.actual > span { background: var(--primary-color); border-color: var(--primary-color); color: white; }
+.pasos-alta li.hecho > span { border-color: var(--primary-color); color: var(--primary-hover); }
+
+.ficha { display: flex; flex-direction: column; gap: 16px; }
+.ficha .config-card p { color: inherit; font-size: 0.95rem; }
+.ficha .config-card p.texto-suave { color: var(--text-muted); font-size: 0.9rem; }
+.checklist-ficha { list-style: none; padding: 0; margin: 10px 0 14px; display: flex; flex-direction: column; gap: 6px; }
+.checklist-ficha li { display: flex; gap: 8px; align-items: flex-start; }
+.checklist-ficha li > svg { flex: none; margin-top: 3px; }
+.checklist-ficha li.hecho > svg { color: #128C7E; }
+.checklist-ficha li.pendiente > svg { color: #a35a00; }
+.zona-cuidado { border-color: #f1c6c1; }

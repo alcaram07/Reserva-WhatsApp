@@ -59,6 +59,10 @@ export interface BarberiaResumen {
   fechaCreacion: string
   adminEmail: string | null
   reservas: number
+  barberos: number
+  servicios: number
+  horarios: number
+  whatsappConfigurado: boolean
 }
 
 export type Rol = 'admin' | 'superadmin'

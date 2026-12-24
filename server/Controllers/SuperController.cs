@@ -39,14 +39,28 @@ public class SuperController : ControllerBase
         var reservas = await _db.Reservas.IgnoreQueryFilters().AsNoTracking()
             .GroupBy(r => r.BarberiaId).Select(g => new { BarberiaId = g.Key, Total = g.Count() })
             .ToListAsync();
+        // Estado de configuración: sin barberos, servicios u horarios los clientes no pueden reservar.
+        var barberos = await ContarPorBarberia(_db.Barberos);
+        var servicios = await ContarPorBarberia(_db.Servicios);
+        var horarios = await ContarPorBarberia(_db.Horarios);
 
         return Ok(barberias.Select(b => new
         {
             b.Id, b.Slug, b.Nombre, b.Activa, b.FechaCreacion,
             adminEmail = admins.FirstOrDefault(a => a.BarberiaId == b.Id)?.Email,
             reservas = reservas.FirstOrDefault(r => r.BarberiaId == b.Id)?.Total ?? 0,
+            barberos = barberos.GetValueOrDefault(b.Id),
+            servicios = servicios.GetValueOrDefault(b.Id),
+            horarios = horarios.GetValueOrDefault(b.Id),
+            whatsappConfigurado = !string.IsNullOrWhiteSpace(b.WhatsApp),
         }));
     }
+
+    /// <summary>Cuenta filas por barbería saltando el filtro de tenant (el superadmin ve todas).</summary>
+    private static async Task<Dictionary<int, int>> ContarPorBarberia<T>(IQueryable<T> set) where T : class, ITenantEntity =>
+        await set.IgnoreQueryFilters().AsNoTracking()
+            .GroupBy(e => e.BarberiaId).Select(g => new { g.Key, Total = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Total);
 
     [HttpPost]
     public async Task<IActionResult> Crear([FromBody] CrearBarberiaRequest request)

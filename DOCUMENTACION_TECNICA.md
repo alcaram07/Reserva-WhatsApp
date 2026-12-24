@@ -22,7 +22,8 @@ Aplicación de reservas para barberías. **Una sola instalación** (un frontend,
 | `/acceso` | dueño de barbería y superadmin | login único (email + contraseña, sin slug); redirige a `/super` o a `/admin` según la cuenta |
 | `/b/:slug` | cliente final | asistente de reserva. **Una URL única por barbería** (es la que se comparte con los clientes) |
 | `/admin` | admin de cualquier barbería | **Misma URL para todas**: reservas, servicios, barberos, configuración y horarios de *la barbería de quien inició sesión* (la barbería sale del token, no de la dirección). `/b/:slug/admin` redirige aquí |
-| `/super` | superadmin de la plataforma | alta, edición (slug y email), activación y contraseñas de las barberías, y **Configurar barberos y servicios** (entra como admin) |
+| `/super` | superadmin de la plataforma | tarjetas por barbería con su estado de configuración («Lista para recibir reservas» / «Falta configurar: …»), alta en 3 pasos y botón **Gestionar** (entra como admin) |
+| `/super/barberias/:id` | superadmin de la plataforma | **ficha** de la barbería: estado, enlaces (con botón copiar), dueño (editar slug y email, cambiar contraseña) y activar/desactivar con confirmación |
 
 ### API
 | Ruta | Acceso |
@@ -30,7 +31,7 @@ Aplicación de reservas para barberías. **Una sola instalación** (un frontend,
 | `POST /api/auth/login` `{email, password, slug?}` | público (límite 10/min por IP) |
 | `GET /api/b/{slug}` · `GET /api/b/{slug}/ocupacion?fecha=` · `POST /api/b/{slug}/reservas` | público (reservas: 20/min por IP) |
 | `/api/admin/{reservas,servicios,barberos,horarios,config}` (servicios y barberos admiten `PUT /{id}`) | rol `admin` |
-| `/api/super/barberias` (GET, POST con `barbero` = primer barbero) · `PUT .../{id}` (slug y email del admin) · `PUT .../{id}/activa` · `PUT .../{id}/password` · `POST .../{id}/entrar` | rol `superadmin` |
+| `/api/super/barberias` (GET devuelve además `barberos`, `servicios`, `horarios` y `whatsappConfigurado` de cada barbería, para mostrar qué le falta; POST con `barbero` = primer barbero) · `PUT .../{id}` (slug y email del admin) · `PUT .../{id}/activa` · `PUT .../{id}/password` · `POST .../{id}/entrar` | rol `superadmin` |
 
 `POST /api/super/barberias/{id}/entrar` devuelve un token de **admin de esa barbería** para que el superadmin la configure. Dura 2 h, lleva el claim `impersonado` y queda registrado en el log del backend (quién entró y a qué barbería). Falla con 409 si la barbería está desactivada. El frontend guarda la sesión del superadmin dentro de la sesión (`superToken`) y muestra siempre un banner con **Volver a la plataforma**.
 
@@ -74,7 +75,7 @@ En Development, `server/appsettings.Development.json` trae credenciales **solo d
 
 ## 🏪 Dar de alta una barbería
 1. Entrar a `/super` (o a `/acceso`) con el superadmin → **Nueva barbería** (nombre, slug, **primer barbero**, email y contraseña inicial del admin). Una barbería sin barberos no puede recibir reservas, por eso el primero es obligatorio en el formulario.
-2. Al crearla aparece la tarjeta **«Barbería creada»** con el enlace para clientes (`/b/<slug>`), el del panel (`/admin`, igual para todas) y el email del dueño. Con el botón verde **Configurar barberos y servicios** (o haciendo clic en el nombre de la barbería) el superadmin entra como admin al panel (`/admin`) de esa barbería; el cuadro **Primeros pasos** le indica qué falta (barberos, servicios, horarios, WhatsApp). Se completa en las pestañas Servicios, Barberos y Configuración (servicios y barberos se pueden crear, **editar** y borrar).
+2. Al crearla aparece la tarjeta **«Barbería creada»** con el enlace para clientes (`/b/<slug>`), el del panel (`/admin`, igual para todas) y el email del dueño. Con el botón **Gestionar** (en la tarjeta o en la ficha de la barbería) el superadmin entra como admin al panel (`/admin`) de esa barbería; el cuadro **Primeros pasos** le indica qué falta (barberos, servicios, horarios, WhatsApp). Se completa en las pestañas Servicios, Barberos y Configuración (servicios y barberos se pueden crear, **editar** y borrar).
 3. Pasarle al dueño su enlace `/b/<slug>` y sus credenciales (la contraseña por un canal seguro). El dueño entra desde la portada → «Soy una barbería» (`/acceso`) y completa **WhatsApp** (con código de país, solo dígitos) y lo que falte.
 4. Sin correo transaccional todavía: si olvida la contraseña, el superadmin la restablece desde `/super`. Desactivar una barbería bloquea su página pública y su login (los tokens vigentes dejan de funcionar al instante).
 
@@ -116,4 +117,4 @@ Ambos proyectos de Vercel (equipo `barberia-app`, plan Hobby) están conectados 
 - `server/Data/`: modelo (`Models.cs`), contexto con filtros por tenant, alta de barbería, seeder.
 - `server/Tenancy/`: resolución del tenant por slug o por token.
 - `server/Controllers/`: `PublicoController`, `AdminControllers`, `SuperController`, `AuthController`.
-- `src/api.ts`: cliente HTTP · `src/pages/`: Reservar, AdminPanel, SuperPanel, Landing.
+- `src/api.ts`: cliente HTTP · `src/pages/`: Reservar, AdminPanel, SuperPanel (listado y alta en 3 pasos, `NuevaBarberia`), SuperFicha, Landing.
