@@ -280,7 +280,7 @@ function Asistente({ info }: { info: BarberiaInfo }) {
 
       <footer className="footer">
         <p>
-          &copy; {new Date().getFullYear()} {info.nombreNegocio} · <Link to={`/b/${info.slug}/admin`}>Acceso administrador</Link>
+          &copy; {new Date().getFullYear()} {info.nombreNegocio} · <Link to="/acceso">Acceso administrador</Link>
         </p>
       </footer>
     </div>

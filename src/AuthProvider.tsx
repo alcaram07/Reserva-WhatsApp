@@ -26,6 +26,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null)
   }, [])
 
-  const value = useMemo(() => ({ session, iniciarSesion, cerrarSesion }), [session, iniciarSesion, cerrarSesion])
+  const volverASuperadmin = useCallback(() => {
+    setSession((actual) => {
+      if (!actual?.superToken || !actual.superEmail) return actual
+      const s: Session = { token: actual.superToken, rol: 'superadmin', email: actual.superEmail, slug: null, nombreNegocio: null }
+      localStorage.setItem(CLAVE, JSON.stringify(s))
+      return s
+    })
+  }, [])
+
+  const value = useMemo(
+    () => ({ session, iniciarSesion, cerrarSesion, volverASuperadmin }),
+    [session, iniciarSesion, cerrarSesion, volverASuperadmin],
+  )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

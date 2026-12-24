@@ -1,6 +1,7 @@
-import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { AuthProvider } from './AuthProvider'
 import { ToastProvider } from './ToastProvider'
+import Acceso from './pages/Acceso'
 import AdminPanel from './pages/AdminPanel'
 import Landing from './pages/Landing'
 import Reservar from './pages/Reservar'
@@ -11,11 +12,6 @@ import './App.css'
 function ReservarRoute() {
   const { slug = '' } = useParams()
   return <Reservar key={slug} slug={slug.toLowerCase()} />
-}
-
-function AdminRoute() {
-  const { slug = '' } = useParams()
-  return <AdminPanel key={slug} slug={slug.toLowerCase()} />
 }
 
 function NoEncontrada() {
@@ -37,7 +33,10 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/b/:slug" element={<ReservarRoute />} />
-            <Route path="/b/:slug/admin" element={<AdminRoute />} />
+            <Route path="/admin" element={<AdminPanel />} />
+            {/* Enlace antiguo por barbería: el panel ahora es único. */}
+            <Route path="/b/:slug/admin" element={<Navigate to="/admin" replace />} />
+            <Route path="/acceso" element={<Acceso />} />
             <Route path="/super" element={<SuperPanel />} />
             <Route path="*" element={<NoEncontrada />} />
           </Routes>

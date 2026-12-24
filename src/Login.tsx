@@ -1,21 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { mensajeDeError, request } from './api'
 import { useAuth } from './auth-context'
-import type { Rol, Session } from './types'
+import type { LoginResponse, Rol, Session } from './types'
 
 interface Props {
   titulo: string
-  rolEsperado: Rol
+  /** Si se indica, solo acepta ese rol; si no, acepta cualquiera (acceso único). */
+  rolEsperado?: Rol
   /** Barbería a la que se intenta entrar (solo para admins). */
   slug?: string
-}
-
-interface LoginResponse {
-  token: string
-  rol: Rol
-  email: string
-  slug: string | null
-  nombreNegocio: string | null
 }
 
 export function Login({ titulo, rolEsperado, slug }: Props) {
@@ -31,7 +24,7 @@ export function Login({ titulo, rolEsperado, slug }: Props) {
     setEnviando(true)
     try {
       const r = await request<LoginResponse>('/api/auth/login', { method: 'POST', body: { email, password, slug } })
-      if (r.rol !== rolEsperado) {
+      if (rolEsperado && r.rol !== rolEsperado) {
         setError('Esta cuenta no tiene acceso a esta sección.')
         return
       }

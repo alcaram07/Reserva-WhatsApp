@@ -1,7 +1,9 @@
+using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using ReservaBackend.Auth;
 using ReservaBackend.Data;
 using ReservaBackend.Dtos;
 
@@ -15,11 +17,15 @@ public class SuperController : ControllerBase
 {
     private readonly ReservaDbContext _db;
     private readonly IPasswordHasher<Usuario> _hasher;
+    private readonly TokenService _tokens;
+    private readonly ILogger<SuperController> _logger;
 
-    public SuperController(ReservaDbContext db, IPasswordHasher<Usuario> hasher)
+    public SuperController(ReservaDbContext db, IPasswordHasher<Usuario> hasher, TokenService tokens, ILogger<SuperController> logger)
     {
         _db = db;
         _hasher = hasher;
+        _tokens = tokens;
+        _logger = logger;
     }
 
     [HttpGet]
@@ -55,7 +61,7 @@ public class SuperController : ControllerBase
         if (await _db.Usuarios.AnyAsync(u => u.Email == email))
             return Conflict(new { error = "Ya existe un usuario con ese email." });
 
-        var barberia = await BarberiaAlta.CrearAsync(_db, _hasher, request.Nombre, slug, email, request.AdminPassword);
+        var barberia = await BarberiaAlta.CrearAsync(_db, _hasher, request.Nombre, slug, email, request.AdminPassword, request.Barbero);
         return Ok(new { barberia.Id, barberia.Slug, barberia.Nombre, barberia.Activa });
     }
 
@@ -90,6 +96,33 @@ public class SuperController : ControllerBase
             return Conflict(new { error = "El slug o el email ya están en uso." });
         }
         return Ok(new { barberia.Id, barberia.Slug, adminEmail = admin.Email });
+    }
+
+    /// <summary>
+    /// El superadmin obtiene un token de admin de esa barbería para configurarla (barberos, servicios, horarios).
+    /// Dura 2 h, lleva el claim <c>impersonado</c> y queda registrado en el log.
+    /// </summary>
+    [HttpPost("{id:int}/entrar")]
+    public async Task<IActionResult> Entrar(int id)
+    {
+        var barberia = await _db.Barberias.FindAsync(id);
+        if (barberia is null) return NotFound(new { error = "Barbería no encontrada." });
+        if (!barberia.Activa) return Conflict(new { error = "La barbería está desactivada. Reactívala antes de entrar." });
+
+        if (!int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var superId))
+            return Unauthorized(new { error = "Sesión inválida." });
+        var superadmin = await _db.Usuarios.FirstOrDefaultAsync(u => u.Id == superId && u.Rol == Roles.SuperAdmin);
+        if (superadmin is null) return Unauthorized(new { error = "Sesión inválida." });
+
+        _logger.LogInformation("Superadmin {Email} entró como admin a la barbería {Slug} (id {Id})", superadmin.Email, barberia.Slug, barberia.Id);
+        return Ok(new
+        {
+            token = _tokens.CrearComoSuperadmin(superadmin, barberia),
+            rol = Roles.Admin,
+            email = superadmin.Email,
+            slug = barberia.Slug,
+            nombreNegocio = barberia.Nombre,
+        });
     }
 
     [HttpPut("{id:int}/activa")]
