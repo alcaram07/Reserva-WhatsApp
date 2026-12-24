@@ -22,7 +22,7 @@ Aplicación de reservas para barberías. **Una sola instalación** (un frontend,
 | `/acceso` | dueño de barbería y superadmin | login único (email + contraseña, sin slug); redirige a `/super` o a `/admin` según la cuenta |
 | `/b/:slug` | cliente final | asistente de reserva. **Una URL única por barbería** (es la que se comparte con los clientes) |
 | `/admin` | admin de cualquier barbería | **Misma URL para todas**: reservas, servicios, barberos, configuración y horarios de *la barbería de quien inició sesión* (la barbería sale del token, no de la dirección). `/b/:slug/admin` redirige aquí |
-| `/super` | superadmin de la plataforma | alta, edición (slug y email), activación y contraseñas de las barberías, y **Entrar como admin** |
+| `/super` | superadmin de la plataforma | alta, edición (slug y email), activación y contraseñas de las barberías, y **Configurar barberos y servicios** (entra como admin) |
 
 ### API
 | Ruta | Acceso |
@@ -74,7 +74,7 @@ En Development, `server/appsettings.Development.json` trae credenciales **solo d
 
 ## 🏪 Dar de alta una barbería
 1. Entrar a `/super` (o a `/acceso`) con el superadmin → **Nueva barbería** (nombre, slug, **primer barbero**, email y contraseña inicial del admin). Una barbería sin barberos no puede recibir reservas, por eso el primero es obligatorio en el formulario.
-2. Al crearla aparece la tarjeta **«Barbería creada»** con el enlace para clientes (`/b/<slug>`), el del panel (`/admin`, igual para todas) y el email del dueño. Con **Entrar como admin** el superadmin abre el panel (`/admin`) de esa barbería; el cuadro **Primeros pasos** le indica qué falta (barberos, servicios, horarios, WhatsApp). Se completa en las pestañas Servicios, Barberos y Configuración (servicios y barberos se pueden crear, **editar** y borrar).
+2. Al crearla aparece la tarjeta **«Barbería creada»** con el enlace para clientes (`/b/<slug>`), el del panel (`/admin`, igual para todas) y el email del dueño. Con el botón verde **Configurar barberos y servicios** (o haciendo clic en el nombre de la barbería) el superadmin entra como admin al panel (`/admin`) de esa barbería; el cuadro **Primeros pasos** le indica qué falta (barberos, servicios, horarios, WhatsApp). Se completa en las pestañas Servicios, Barberos y Configuración (servicios y barberos se pueden crear, **editar** y borrar).
 3. Pasarle al dueño su enlace `/b/<slug>` y sus credenciales (la contraseña por un canal seguro). El dueño entra desde la portada → «Soy una barbería» (`/acceso`) y completa **WhatsApp** (con código de país, solo dígitos) y lo que falte.
 4. Sin correo transaccional todavía: si olvida la contraseña, el superadmin la restablece desde `/super`. Desactivar una barbería bloquea su página pública y su login (los tokens vigentes dejan de funcionar al instante).
 

@@ -236,3 +236,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-icon:disabled { opacity: 0.45; cursor: not-allowed; }
 .admin-table td input { width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.95rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.btn-configurar { flex-basis: 100%; justify-content: center; white-space: normal; text-align: center; font-size: 0.9rem; padding: 8px 12px; }
+.btn-configurar:disabled { opacity: 0.5; cursor: not-allowed; }
