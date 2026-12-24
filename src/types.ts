@@ -69,4 +69,16 @@ export interface Session {
   email: string
   slug: string | null
   nombreNegocio: string | null
+  /** Solo cuando el superadmin está administrando una barbería: su propia sesión, para poder volver. */
+  superToken?: string
+  superEmail?: string
+}
+
+/** Respuesta de /api/auth/login y de /api/super/barberias/{id}/entrar. */
+export interface LoginResponse {
+  token: string
+  rol: Rol
+  email: string
+  slug: string | null
+  nombreNegocio: string | null
 }

@@ -5,6 +5,8 @@ export interface AuthContextValue {
   session: Session | null
   iniciarSesion: (s: Session) => void
   cerrarSesion: () => void
+  /** Si el superadmin está dentro de una barbería, restaura su sesión de superadmin. */
+  volverASuperadmin: () => void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

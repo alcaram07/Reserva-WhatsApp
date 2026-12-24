@@ -105,6 +105,17 @@ public class AdminBarberosController : AdminControllerBase
         return Ok(barbero);
     }
 
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Editar(int id, [FromBody] BarberoRequest request)
+    {
+        var barbero = await Db.Barberos.FindAsync(id);
+        if (barbero is null) return NotFound(new { error = "Barbero no encontrado." });
+        barbero.Nombre = request.Nombre.Trim();
+        barbero.Especialidad = request.Especialidad?.Trim() ?? "";
+        await Db.SaveChangesAsync();
+        return Ok(barbero);
+    }
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Eliminar(int id)
     {

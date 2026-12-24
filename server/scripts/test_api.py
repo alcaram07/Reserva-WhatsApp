@@ -226,6 +226,49 @@ check("token anterior sigue válido (el tenant va por id)", call("GET", "/api/ad
 check("editar con los mismos valores es idempotente", call("PUT", f"/api/super/barberias/{idb}", {"slug": "barberia-bb", "adminEmail": "bb@local.test"}, tok_super)[0] == 200)
 check("demo no se vio afectada", call("GET", "/api/b/demo")[0] == 200)
 
+print("== Superadmin entra como admin de una barbería")
+check("entrar sin token -> 401", call("POST", f"/api/super/barberias/{idb}/entrar")[0] == 401)
+check("entrar como admin -> 403", call("POST", f"/api/super/barberias/{idb}/entrar", token=tok_demo)[0] == 403)
+check("entrar a id inexistente -> 404", call("POST", "/api/super/barberias/99999/entrar", token=tok_super)[0] == 404)
+s, r = call("POST", f"/api/super/barberias/{idb}/entrar", token=tok_super)
+check("entrar -> 200 con rol admin y slug de B", s == 200 and r["rol"] == "admin" and r["slug"] == "barberia-bb" and r["token"], (s, r))
+tok_ent = r["token"]
+import base64
+payload = json.loads(base64.urlsafe_b64decode(tok_ent.split(".")[1] + "=="))
+check("el token lleva el claim impersonado", payload.get("impersonado") == "true" and payload.get("role") == "admin", payload)
+check("el token dura 2 h como mucho", 0 < payload["exp"] - datetime.datetime.now(datetime.timezone.utc).timestamp() <= 7200 + 60, payload["exp"])
+check("el token no sirve en las rutas de superadmin", call("GET", "/api/super/barberias", token=tok_ent)[0] == 403)
+s1, l_ent = call("GET", "/api/admin/servicios", token=tok_ent)
+s2, l_b = call("GET", "/api/admin/servicios", token=tok_b)
+check("con ese token ve los servicios de B, no los de demo", s1 == 200 and l_ent == l_b, (s1, s2))
+
+print("== Barberos: crear, editar, aislamiento")
+s, bar = call("POST", "/api/admin/barberos", {"nombre": "Luis", "especialidad": "Fade"}, tok_ent)
+check("crear barbero con el token de entrada", s == 200 and bar["nombre"] == "Luis", (s, bar))
+s, r = call("PUT", f"/api/admin/barberos/{bar['id']}", {"nombre": "  Luis Mario ", "especialidad": "Clásico"}, tok_ent)
+check("editar barbero -> 200 (normaliza)", s == 200 and r["nombre"] == "Luis Mario" and r["especialidad"] == "Clásico", (s, r))
+check("editar barbero con nombre corto -> 400", call("PUT", f"/api/admin/barberos/{bar['id']}", {"nombre": "x"}, tok_ent)[0] == 400)
+check("editar barbero inexistente -> 404", call("PUT", "/api/admin/barberos/99999", {"nombre": "Nadie"}, tok_ent)[0] == 404)
+check("demo no puede editar barbero de B -> 404", call("PUT", f"/api/admin/barberos/{bar['id']}", {"nombre": "Hack"}, tok_demo)[0] == 404)
+check("demo no puede borrar barbero de B -> 404", call("DELETE", f"/api/admin/barberos/{bar['id']}", token=tok_demo)[0] == 404)
+check("el barbero de B quedó intacto", any(b["nombre"] == "Luis Mario" for b in call("GET", "/api/b/barberia-bb")[1]["barberos"]))
+check("borrar barbero con el token de entrada", call("DELETE", f"/api/admin/barberos/{bar['id']}", token=tok_ent)[0] == 200)
+
+print("== Alta con primer barbero")
+s, r = call("POST", "/api/super/barberias", {"nombre": "Barbería C", "slug": "barberia-c", "adminEmail": "c@local.test", "adminPassword": "ClaveC#2026x", "barbero": " Pedro "}, tok_super)
+check("alta con primer barbero -> 200", s == 200, (s, r))
+check("la barbería nueva ya tiene su barbero", [b["nombre"] for b in call("GET", "/api/b/barberia-c")[1]["barberos"]] == ["Pedro"])
+s, r = call("POST", "/api/super/barberias", {"nombre": "Barbería D", "slug": "barberia-d", "adminEmail": "d@local.test", "adminPassword": "ClaveD#2026x"}, tok_super)
+check("alta sin barbero sigue siendo válida", s == 200 and call("GET", "/api/b/barberia-d")[1]["barberos"] == [], (s, r))
+check("alta con barbero de nombre corto -> 400", call("POST", "/api/super/barberias", {"nombre": "Barbería E", "slug": "barberia-e", "adminEmail": "e@local.test", "adminPassword": "ClaveE#2026x", "barbero": "x"}, tok_super)[0] == 400)
+check("tras el 400 no se creó barberia-e", call("GET", "/api/b/barberia-e")[0] == 404)
+
+print("== Entrar a una barbería desactivada")
+s, lista = call("GET", "/api/super/barberias", token=tok_super)
+idd = [b for b in lista if b["slug"] == "barberia-d"][0]["id"]
+call("PUT", f"/api/super/barberias/{idd}/activa", {"activa": False}, tok_super)
+check("entrar a una desactivada -> 409", call("POST", f"/api/super/barberias/{idd}/entrar", token=tok_super)[0] == 409)
+
 print(f"\n{total - len(fallos)}/{total} pruebas OK")
 if fallos:
     print("FALLARON:", fallos)

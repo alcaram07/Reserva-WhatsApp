@@ -1,39 +1,36 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { Check, MessageSquare, Plus, Trash2, User } from 'lucide-react'
+import { Link, Navigate } from 'react-router-dom'
+import { Check, MessageSquare, Pencil, Plus, Trash2, User, X } from 'lucide-react'
 import { mensajeDeError, request } from '../api'
 import { useAuth } from '../auth-context'
 import { ConfirmButton } from '../ConfirmButton'
-import { Login } from '../Login'
 import { useToast } from '../toast-context'
 import type { Barbero, BarberiaInfo, ConfigAdmin, Reserva, Servicio } from '../types'
 import { useCarga } from '../useCarga'
 
 type Pestana = 'reservas' | 'servicios' | 'barberos' | 'config'
 
-export default function AdminPanel({ slug }: { slug: string }) {
-  const { session, cerrarSesion } = useAuth()
+/**
+ * Panel del dueño. Es la MISMA URL (/admin) para todas las barberías: cuál se muestra lo decide la sesión
+ * (el token lleva el id de la barbería), no la dirección.
+ */
+export default function AdminPanel() {
+  const { session, cerrarSesion, volverASuperadmin } = useAuth()
   const [pestana, setPestana] = useState<Pestana>('reservas')
 
-  if (!session || session.rol !== 'admin' || session.slug !== slug) {
-    return (
-      <div className="app-container">
-        <header className="header">
-          <h1>Panel de control</h1>
-          <p>Ingresá con la cuenta de tu barbería</p>
-        </header>
-        <main className="main-content">
-          <Login titulo="Acceso administrador" rolEsperado="admin" slug={slug} />
-        </main>
-        <footer className="footer"><p><Link to={`/b/${slug}`}>← Volver a la página de reservas</Link></p></footer>
-      </div>
-    )
-  }
+  if (!session || session.rol !== 'admin' || !session.slug) return <Navigate to="/acceso" replace />
 
+  const slug = session.slug
   const enlace = `${window.location.origin}/b/${slug}`
 
   return (
     <div className="app-container">
+      {session.superToken && (
+        <div className="banner-super" role="status">
+          <span>Estás administrando <strong>{session.nombreNegocio}</strong> como superadmin.</span>
+          <Link to="/super" className="btn-icon" onClick={volverASuperadmin}>Volver a la plataforma</Link>
+        </div>
+      )}
       <nav className="admin-nav">
         <Link to={`/b/${slug}`} className="nav-link">Ver página de reservas</Link>
         <button onClick={cerrarSesion}>Cerrar sesión</button>
@@ -45,6 +42,9 @@ export default function AdminPanel({ slug }: { slug: string }) {
       </header>
 
       <main className="main-content admin-view animate-fade-in">
+        {/* key={pestana}: se vuelve a calcular cada vez que se cambia de pestaña, después de guardar cambios. */}
+        <PrimerosPasos key={pestana} slug={slug} onIr={setPestana} />
+
         <div className="admin-tabs" role="tablist">
           {(['reservas', 'servicios', 'barberos', 'config'] as const).map((p) => (
             <button key={p} role="tab" aria-selected={pestana === p} className={pestana === p ? 'active' : ''} onClick={() => setPestana(p)}>
@@ -59,6 +59,40 @@ export default function AdminPanel({ slug }: { slug: string }) {
         {pestana === 'config' && <ConfigTab slug={slug} />}
       </main>
     </div>
+  )
+}
+
+/** Qué le falta configurar a la barbería para poder recibir reservas. Desaparece cuando está todo listo. */
+function PrimerosPasos({ slug, onIr }: { slug: string; onIr: (p: Pestana) => void }) {
+  const barberos = useCarga<Barbero[]>('/api/admin/barberos')
+  const servicios = useCarga<Servicio[]>('/api/admin/servicios')
+  const config = useCarga<ConfigAdmin>('/api/admin/config')
+  const info = useCarga<BarberiaInfo>(`/api/b/${slug}`)
+
+  if (!barberos.data || !servicios.data || !config.data || !info.data) return null
+
+  const pasos: { ok: boolean; texto: string; pestana: Pestana }[] = [
+    { ok: barberos.data.length > 0, texto: 'Cargá al menos un barbero (sin barberos nadie puede reservar)', pestana: 'barberos' },
+    { ok: servicios.data.length > 0, texto: 'Revisá tus servicios, precios y duraciones', pestana: 'servicios' },
+    { ok: info.data.horarios.length > 0, texto: 'Definí los horarios de atención', pestana: 'config' },
+    { ok: config.data.whatsapp.trim() !== '', texto: 'Configurá tu WhatsApp para recibir los avisos', pestana: 'config' },
+  ]
+  if (pasos.every((p) => p.ok)) return null
+
+  return (
+    <section className="config-card primeros-pasos" aria-label="Primeros pasos">
+      <h3>Primeros pasos</h3>
+      <p>Completá esto para que tus clientes puedan reservar. Después compartí tu enlace.</p>
+      <ul>
+        {pasos.map((p) => (
+          <li key={p.texto} className={p.ok ? 'hecho' : 'pendiente'}>
+            <span aria-hidden="true">{p.ok ? '✓' : '○'}</span>
+            <span className="sr-only">{p.ok ? 'Hecho: ' : 'Pendiente: '}</span>
+            {p.ok ? p.texto : <button type="button" className="enlace-boton" onClick={() => onIr(p.pestana)}>{p.texto}</button>}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -142,6 +176,8 @@ function ServiciosTab() {
   const accion = useAccion(servicios.recargar)
   const [agregando, setAgregando] = useState(false)
   const [nuevo, setNuevo] = useState({ nombre: '', precio: '', duracion: '' })
+  const [editando, setEditando] = useState<number | null>(null)
+  const [edit, setEdit] = useState({ nombre: '', precio: '', duracion: '' })
 
   async function crear(e: FormEvent) {
     e.preventDefault()
@@ -149,6 +185,11 @@ function ServiciosTab() {
       setNuevo({ nombre: '', precio: '', duracion: '' })
       setAgregando(false)
     }
+  }
+
+  async function guardarEdicion(e: FormEvent) {
+    e.preventDefault()
+    if (editando !== null && (await accion(`/api/admin/servicios/${editando}`, { method: 'PUT', body: edit }, 'Servicio actualizado'))) setEditando(null)
   }
 
   return (
@@ -166,18 +207,34 @@ function ServiciosTab() {
           <button type="submit" className="btn-icon" aria-label="Guardar servicio"><Check size={18} /></button>
         </form>
       )}
+      <form id="form-editar-servicio" onSubmit={guardarEdicion} />
       {servicios.data && (
         <div className="table-container">
           <table className="admin-table">
             <thead><tr><th>Nombre</th><th>Precio</th><th>Duración</th><th>Acciones</th></tr></thead>
             <tbody>
               {servicios.data.length === 0 && <tr><td colSpan={4}>Todavía no hay servicios.</td></tr>}
-              {servicios.data.map((s) => (
-                <tr key={s.id}>
-                  <td>{s.nombre}</td><td>{s.precio}</td><td>{s.duracion}</td>
-                  <td><ConfirmButton label={`Eliminar el servicio ${s.nombre}`} onConfirm={() => void accion(`/api/admin/servicios/${s.id}`, { method: 'DELETE' }, 'Servicio eliminado')}><Trash2 size={18} /></ConfirmButton></td>
-                </tr>
-              ))}
+              {servicios.data.map((s) =>
+                editando === s.id ? (
+                  <tr key={`editar-${s.id}`}>
+                    <td><input form="form-editar-servicio" aria-label="Nombre" required minLength={2} value={edit.nombre} onChange={(e) => setEdit({ ...edit, nombre: e.target.value })} /></td>
+                    <td><input form="form-editar-servicio" aria-label="Precio" required value={edit.precio} onChange={(e) => setEdit({ ...edit, precio: e.target.value })} /></td>
+                    <td><input form="form-editar-servicio" aria-label="Duración" required value={edit.duracion} onChange={(e) => setEdit({ ...edit, duracion: e.target.value })} /></td>
+                    <td className="acciones">
+                      <button type="submit" form="form-editar-servicio" className="btn-icon" aria-label="Guardar cambios"><Check size={18} /></button>
+                      <button type="button" className="btn-icon" aria-label="Cancelar edición" onClick={() => setEditando(null)}><X size={18} /></button>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={s.id}>
+                    <td>{s.nombre}</td><td>{s.precio}</td><td>{s.duracion}</td>
+                    <td className="acciones">
+                      <button type="button" className="btn-icon" aria-label={`Editar el servicio ${s.nombre}`} onClick={() => { setEditando(s.id); setEdit({ nombre: s.nombre, precio: s.precio, duracion: s.duracion }) }}><Pencil size={18} /></button>
+                      <ConfirmButton label={`Eliminar el servicio ${s.nombre}`} onConfirm={() => void accion(`/api/admin/servicios/${s.id}`, { method: 'DELETE' }, 'Servicio eliminado')}><Trash2 size={18} /></ConfirmButton>
+                    </td>
+                  </tr>
+                ),
+              )}
             </tbody>
           </table>
         </div>
@@ -191,6 +248,8 @@ function BarberosTab() {
   const accion = useAccion(barberos.recargar)
   const [agregando, setAgregando] = useState(false)
   const [nuevo, setNuevo] = useState({ nombre: '', especialidad: '' })
+  const [editando, setEditando] = useState<number | null>(null)
+  const [edit, setEdit] = useState({ nombre: '', especialidad: '' })
 
   async function crear(e: FormEvent) {
     e.preventDefault()
@@ -198,6 +257,11 @@ function BarberosTab() {
       setNuevo({ nombre: '', especialidad: '' })
       setAgregando(false)
     }
+  }
+
+  async function guardarEdicion(e: FormEvent) {
+    e.preventDefault()
+    if (editando !== null && (await accion(`/api/admin/barberos/${editando}`, { method: 'PUT', body: edit }, 'Barbero actualizado'))) setEditando(null)
   }
 
   return (
@@ -214,18 +278,33 @@ function BarberosTab() {
           <button type="submit" className="btn-icon" aria-label="Guardar barbero"><Check size={18} /></button>
         </form>
       )}
+      <form id="form-editar-barbero" onSubmit={guardarEdicion} />
       {barberos.data && (
         <div className="table-container">
           <table className="admin-table">
             <thead><tr><th>Nombre</th><th>Especialidad</th><th>Acciones</th></tr></thead>
             <tbody>
               {barberos.data.length === 0 && <tr><td colSpan={3}>Todavía no hay barberos.</td></tr>}
-              {barberos.data.map((b) => (
-                <tr key={b.id}>
-                  <td>{b.nombre}</td><td>{b.especialidad}</td>
-                  <td><ConfirmButton label={`Eliminar a ${b.nombre}`} onConfirm={() => void accion(`/api/admin/barberos/${b.id}`, { method: 'DELETE' }, 'Barbero eliminado')}><Trash2 size={18} /></ConfirmButton></td>
-                </tr>
-              ))}
+              {barberos.data.map((b) =>
+                editando === b.id ? (
+                  <tr key={`editar-${b.id}`}>
+                    <td><input form="form-editar-barbero" aria-label="Nombre" required minLength={2} value={edit.nombre} onChange={(e) => setEdit({ ...edit, nombre: e.target.value })} /></td>
+                    <td><input form="form-editar-barbero" aria-label="Especialidad" value={edit.especialidad} onChange={(e) => setEdit({ ...edit, especialidad: e.target.value })} /></td>
+                    <td className="acciones">
+                      <button type="submit" form="form-editar-barbero" className="btn-icon" aria-label="Guardar cambios"><Check size={18} /></button>
+                      <button type="button" className="btn-icon" aria-label="Cancelar edición" onClick={() => setEditando(null)}><X size={18} /></button>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={b.id}>
+                    <td>{b.nombre}</td><td>{b.especialidad}</td>
+                    <td className="acciones">
+                      <button type="button" className="btn-icon" aria-label={`Editar a ${b.nombre}`} onClick={() => { setEditando(b.id); setEdit({ nombre: b.nombre, especialidad: b.especialidad }) }}><Pencil size={18} /></button>
+                      <ConfirmButton label={`Eliminar a ${b.nombre}`} onConfirm={() => void accion(`/api/admin/barberos/${b.id}`, { method: 'DELETE' }, 'Barbero eliminado')}><Trash2 size={18} /></ConfirmButton>
+                    </td>
+                  </tr>
+                ),
+              )}
             </tbody>
           </table>
         </div>
