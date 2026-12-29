@@ -264,3 +264,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .checklist-ficha li.hecho > svg { color: #128C7E; }
 .checklist-ficha li.pendiente > svg { color: #a35a00; }
 .zona-cuidado { border-color: #f1c6c1; }
+
+/* Acceso del dueño: ayuda, ver contraseña y mensaje de bienvenida */
+.campo-password { display: flex; gap: 6px; align-items: center; }
+.campo-password input { flex: 1; }
+.campo-password .btn-icon { border: 1px solid var(--border-color); border-radius: 10px; padding: 10px; }
+.ayuda-acceso { max-width: 400px; margin: 0 auto 10px; font-size: 0.9rem; }
+.ayuda-acceso summary { cursor: pointer; font-weight: 600; color: var(--secondary-color); }
+.ayuda-acceso ul { margin: 10px 0 0 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-muted); }
+.mensaje-bienvenida { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.mensaje-bienvenida textarea { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 10px; font: inherit; font-size: 0.9rem; resize: vertical; background: var(--bg-card); }

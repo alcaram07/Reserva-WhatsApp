@@ -19,8 +19,14 @@ export default function Landing() {
         <p>Tus clientes reservan online y confirman por WhatsApp.</p>
       </header>
       <main className="main-content">
+        <section className="login-container" aria-labelledby="landing-duenio">
+          <h2 id="landing-duenio">¿Tenés una barbería?</h2>
+          <p className="texto-suave">Entrá a tu panel para ver las reservas y configurar tus barberos, servicios y horarios.</p>
+          <Link to="/acceso" className="btn-primary btn-auto" style={{ marginTop: 12, textDecoration: 'none' }}>Entrar a mi panel</Link>
+        </section>
+
         <form onSubmit={ir} className="login-container">
-          <h2>Quiero reservar</h2>
+          <h2>¿Querés reservar un turno?</h2>
           <div className="form-group">
             <label htmlFor="slug">Código de la barbería</label>
             <input id="slug" placeholder="ej: barberia-juan" value={slug} onChange={(e) => setSlug(e.target.value)} />
@@ -30,12 +36,6 @@ export default function Landing() {
             Normalmente tu barbería te comparte directamente el enlace.
           </p>
         </form>
-
-        <section className="login-container">
-          <h2>Soy una barbería</h2>
-          <p className="texto-suave">Entrá para ver las reservas y configurar tus barberos, servicios y horarios.</p>
-          <Link to="/acceso" className="btn-primary btn-auto" style={{ marginTop: 12, textDecoration: 'none' }}>Ingresar a mi panel</Link>
-        </section>
       </main>
       <footer className="footer"><p>Reserva App</p></footer>
     </div>

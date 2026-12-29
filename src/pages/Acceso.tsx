@@ -13,14 +13,21 @@ export default function Acceso() {
     <div className="app-container">
       <header className="header">
         <div className="logo-badge">Reserva App</div>
-        <h1>Ingresar</h1>
-        <p>Con el email y la contraseña de tu barbería</p>
+        <h1>Panel de tu barbería</h1>
+        <p>Entrá con el email y la contraseña que te dio la plataforma</p>
       </header>
       <main className="main-content">
-        <Login titulo="Acceso" />
-        <p className="texto-suave" style={{ textAlign: 'center' }}>
-          ¿Todavía no tenés cuenta? La crea la plataforma: pedila y te van a pasar tu email y contraseña.
-        </p>
+        <Login titulo="Ingresar" conAyuda />
+        <details className="ayuda-acceso">
+          <summary>¿No podés entrar?</summary>
+          <ul>
+            <li>Revisá que el email sea el mismo que te pasaron, sin espacios de más.</li>
+            <li>La contraseña distingue mayúsculas y minúsculas. Con el ojito podés ver lo que escribiste.</li>
+            <li>Si en este navegador quedó abierta otra cuenta, cerrá esa sesión o probá en una ventana de incógnito.</li>
+            <li>Si no recordás la contraseña, pedile a quien te dio de alta que te la restablezca: desde la plataforma se cambia en un momento.</li>
+            <li>Si la barbería fue desactivada, tampoco vas a poder entrar hasta que la reactiven.</li>
+          </ul>
+        </details>
       </main>
       <footer className="footer"><p><Link to="/">← Inicio</Link></p></footer>
     </div>
