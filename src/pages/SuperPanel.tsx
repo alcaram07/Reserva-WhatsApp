@@ -5,6 +5,7 @@ import { useAuth } from '../auth-context'
 import { pendientes } from '../barberia-estado'
 import { EnlaceCopiable } from '../EnlaceCopiable'
 import { Login } from '../Login'
+import { MensajeBienvenida } from '../MensajeBienvenida'
 import type { BarberiaResumen } from '../types'
 import { useCarga } from '../useCarga'
 import { useEntrarComoAdmin } from '../useEntrarComoAdmin'
@@ -69,15 +70,16 @@ function Barberias({ email, onSalir }: { email: string; onSalir: () => void }) {
             <dl className="datos-creada">
               <dt>Enlace para clientes</dt>
               <dd><EnlaceCopiable url={`${origen}/b/${creada.slug}`} etiqueta="enlace para clientes" /></dd>
-              <dt>Panel del dueño</dt>
+              <dt>Acceso del dueño</dt>
               <dd>
-                <EnlaceCopiable url={`${origen}/admin`} etiqueta="enlace del panel" />
-                <span className="texto-suave">Es el mismo para todas las barberías: cada dueño ve la suya al entrar con su email.</span>
+                <EnlaceCopiable url={`${origen}/acceso`} etiqueta="enlace de acceso del dueño" />
+                <span className="texto-suave">Es el mismo para todas las barberías: cada dueño llega a su panel al entrar con su email.</span>
               </dd>
               <dt>Email del dueño</dt>
               <dd>{creada.adminEmail}</dd>
             </dl>
-            <p><strong>Próximo paso:</strong> entrá a gestionarla para revisar los servicios y horarios que trae por defecto, cargar más barberos y poner el WhatsApp. Recién ahí compartí el enlace para clientes.</p>
+            <p><strong>Próximo paso:</strong> avisale al dueño con este mensaje (la contraseña mandásela aparte). También podés entrar a gestionarla vos para revisar los servicios y horarios que trae por defecto, cargar más barberos y poner el WhatsApp.</p>
+            <MensajeBienvenida nombre={creada.nombre} slug={creada.slug} adminEmail={creada.adminEmail} />
             <div className="acciones">
               <button className="btn-primary btn-auto" onClick={() => void entrar(creada.id)}>Gestionar «{creada.nombre}»</button>
               <Link className="nav-link" to={`/super/barberias/${creada.id}`}>Ver ficha</Link>

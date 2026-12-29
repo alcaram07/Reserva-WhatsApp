@@ -4,6 +4,7 @@ import { AlertTriangle, Check } from 'lucide-react'
 import { mensajeDeError, request } from '../api'
 import { useAuth } from '../auth-context'
 import { EnlaceCopiable } from '../EnlaceCopiable'
+import { MensajeBienvenida } from '../MensajeBienvenida'
 import { useToast } from '../toast-context'
 import type { BarberiaResumen } from '../types'
 import { useCarga } from '../useCarga'
@@ -107,9 +108,9 @@ function Ficha() {
               <dl className="datos-creada">
                 <dt>Para clientes</dt>
                 <dd><EnlaceCopiable url={`${origen}/b/${b.slug}`} etiqueta="enlace para clientes" /></dd>
-                <dt>Panel del dueño</dt>
+                <dt>Acceso del dueño</dt>
                 <dd>
-                  <EnlaceCopiable url={`${origen}/admin`} etiqueta="enlace del panel" />
+                  <EnlaceCopiable url={`${origen}/acceso`} etiqueta="enlace de acceso del dueño" />
                   <span className="texto-suave">El mismo para todas las barberías.</span>
                 </dd>
               </dl>
@@ -155,6 +156,13 @@ function Ficha() {
                 </div>
               )}
             </section>
+
+            {b.adminEmail && (
+              <section className="config-card" aria-labelledby="f-avisar">
+                <h3 id="f-avisar">Avisar al dueño</h3>
+                <MensajeBienvenida nombre={b.nombre} slug={b.slug} adminEmail={b.adminEmail} />
+              </section>
+            )}
 
             <section className="config-card zona-cuidado" aria-labelledby="f-estado-barberia">
               <h3 id="f-estado-barberia">Activar o desactivar</h3>

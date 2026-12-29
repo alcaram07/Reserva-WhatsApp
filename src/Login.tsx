@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { mensajeDeError, request } from './api'
 import { useAuth } from './auth-context'
 import type { LoginResponse, Rol, Session } from './types'
@@ -9,12 +10,15 @@ interface Props {
   rolEsperado?: Rol
   /** Barbería a la que se intenta entrar (solo para admins). */
   slug?: string
+  /** Si hay un bloque de ayuda debajo del formulario, el error lo menciona. */
+  conAyuda?: boolean
 }
 
-export function Login({ titulo, rolEsperado, slug }: Props) {
+export function Login({ titulo, rolEsperado, slug, conAyuda }: Props) {
   const { iniciarSesion } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [verPassword, setVerPassword] = useState(false)
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
 
@@ -47,9 +51,22 @@ export function Login({ titulo, rolEsperado, slug }: Props) {
         </div>
         <div className="form-group">
           <label htmlFor="login-password">Contraseña</label>
-          <input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <div className="campo-password">
+            <input id="login-password" type={verPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <button
+              type="button" className="btn-icon" onClick={() => setVerPassword((v) => !v)}
+              aria-label={verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={verPassword}
+            >
+              {verPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
         </div>
-        {error && <p className="error-message" role="alert">{error}</p>}
+        {error && (
+          <p className="error-message" role="alert">
+            {error}
+            {conAyuda && <> Revisá el email y la contraseña, o mirá «¿No podés entrar?» más abajo.</>}
+          </p>
+        )}
         <button type="submit" className="btn-primary" disabled={enviando}>
           {enviando ? 'Entrando…' : 'Entrar'}
         </button>
