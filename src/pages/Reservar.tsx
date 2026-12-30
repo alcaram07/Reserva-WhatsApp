@@ -76,6 +76,8 @@ function Asistente({ info }: { info: BarberiaInfo }) {
   const [ocupacion, setOcupacion] = useState<Ocupacion[]>([])
   const [enviando, setEnviando] = useState(false)
   const [confirmada, setConfirmada] = useState(false)
+  // true si el navegador dejó abrir WhatsApp solo; si lo bloqueó, el cliente usa el botón de la pantalla final.
+  const [whatsappAbierto, setWhatsappAbierto] = useState(false)
 
   const base = `/api/b/${encodeURIComponent(info.slug)}`
 
@@ -96,14 +98,24 @@ function Asistente({ info }: { info: BarberiaInfo }) {
 
   async function reservar() {
     if (!servicio || !barbero) return
+    // La pestaña se abre ahora, dentro del toque del cliente: si se abriera después de esperar al servidor,
+    // los navegadores (sobre todo Safari en iPhone) la bloquearían. Se completa solo si la reserva se guardó.
+    const ventana = enlaceWhatsApp ? window.open('about:blank', '_blank') : null
+    if (ventana) ventana.opener = null
     setEnviando(true)
     try {
       await request(`${base}/reservas`, {
         method: 'POST',
         body: { nombre, telefono, servicio: servicio.nombre, barbero: barbero.nombre, fecha, hora },
       })
+      if (ventana && enlaceWhatsApp) {
+        ventana.location.href = enlaceWhatsApp
+        setWhatsappAbierto(true)
+      }
       setConfirmada(true)
     } catch (e) {
+      // Si la reserva no se guardó no se avisa a la barbería: se cierra la pestaña en blanco.
+      ventana?.close()
       toast.error(mensajeDeError(e))
       if (e instanceof ApiError && e.status === 409) {
         // Otro cliente se quedó con el horario: volver a elegir con la disponibilidad actualizada.
@@ -142,9 +154,16 @@ function Asistente({ info }: { info: BarberiaInfo }) {
               <p><strong>Fecha:</strong> {fecha}</p>
               <p><strong>Hora:</strong> {hora}</p>
             </div>
+            {enlaceWhatsApp && (
+              <p className="aviso-whatsapp" role="status">
+                {whatsappAbierto
+                  ? 'Abrimos WhatsApp con los datos de tu reserva. Tocá «Enviar» para avisar a la barbería.'
+                  : 'Último paso: avisá a la barbería por WhatsApp para que te confirme.'}
+              </p>
+            )}
             {enlaceWhatsApp ? (
               <a className="btn-whatsapp enlace-boton" href={enlaceWhatsApp} target="_blank" rel="noopener noreferrer">
-                <Send size={18} /> Avisar por WhatsApp
+                <Send size={18} /> {whatsappAbierto ? 'Abrir WhatsApp de nuevo' : 'Avisar por WhatsApp'}
               </a>
             ) : (
               <p className="texto-suave">Te contactaremos para confirmar.</p>

@@ -311,6 +311,7 @@ button.service-card h3 { font-weight: 600; }
   color: var(--ok-texto);
 }
 .exito .summary-card { text-align: left; }
+.aviso-whatsapp { background: var(--ok-bg); border: 1px solid var(--ok-borde); color: var(--ok-texto); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; font-size: 0.95rem; }
 
 /* ---- Panel del dueño ---- */
 .admin-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 20px; }
