@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar, Clock, Phone, Scissors, Send, User } from 'lucide-react'
+import { Calendar, Check, Clock, Phone, Scissors, Send, User } from 'lucide-react'
 import { ApiError, fechaHoy, mensajeDeError, request } from '../api'
 import { useToast } from '../toast-context'
 import type { Barbero, BarberiaInfo, Ocupacion, Servicio } from '../types'
@@ -134,6 +134,7 @@ function Asistente({ info }: { info: BarberiaInfo }) {
       <main className="main-content">
         {confirmada ? (
           <section className="step-content animate-fade-in exito">
+            <div className="exito-icono" aria-hidden="true"><Check size={34} /></div>
             <div className="summary-card">
               <h3>Resumen</h3>
               <p><strong>Servicio:</strong> {servicio?.nombre}</p>
@@ -154,14 +155,17 @@ function Asistente({ info }: { info: BarberiaInfo }) {
           </section>
         ) : (
           <>
-            <div className="progress" aria-hidden="true">
-              <div className="progress-bar" style={{ width: `${(paso / 4) * 100}%` }} />
-            </div>
-            <div className="stepper" aria-label={`Paso ${paso} de 4`}>
-              {[1, 2, 3, 4].map((s) => (
-                <div key={s} className={`step-dot ${paso >= s ? 'active' : ''}`}>{s}</div>
-              ))}
-            </div>
+            <ol className="stepper" aria-label={`Paso ${paso} de 4`}>
+              {['Servicio', 'Barbero', 'Horario', 'Datos'].map((nombre, i) => {
+                const n = i + 1
+                return (
+                  <li key={nombre} className={n < paso ? 'hecho' : n === paso ? 'actual' : ''} aria-current={n === paso ? 'step' : undefined}>
+                    <span className="step-dot">{n < paso ? <Check size={16} aria-hidden /> : n}</span>
+                    {nombre}
+                  </li>
+                )
+              })}
+            </ol>
 
             {paso === 1 && (
               <section className="step-content animate-fade-in">

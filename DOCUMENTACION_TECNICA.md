@@ -112,6 +112,9 @@ Había **dos instalaciones independientes** que simulaban dos clientes:
 
 Ambos proyectos de Vercel (equipo `barberia-app`, plan Hobby) están conectados al mismo repo `alcaram07/Reserva-WhatsApp`, rama `main`, con preset Vite sin overrides, solo dominios `*.vercel.app` y la variable `VITE_API_URL` (su valor está oculto tras un código por correo). Qué base de Neon usaba cada backend no se verificó. La cuenta de Vercel no tiene 2FA activado.
 
+## 🎨 Identidad visual
+Carbón, crema y cobre, con títulos serif. Todo sale de variables CSS en `src/index.css` (superficies, texto, cobre, estados, `--font-display`/`--font-body` y la franja «poste de barbero» `--poste`); `src/App.css` solo tiene componentes y usa esas variables. Para cambiar la paleta basta con editar `:root` de `index.css`. Las tipografías (Fraunces e Inter) están autoalojadas con `@fontsource-variable/*` e importadas en `src/main.tsx`, así que no hay pedidos a servidores externos. El verde de WhatsApp (`--wa`) se reserva para los botones que abren WhatsApp. Al cambiar colores de texto hay que mantener un contraste de al menos 4,5:1 sobre su fondo.
+
 ## 📁 Archivos clave
 - `server/Program.cs`: configuración (DB, JWT, CORS, límites, migraciones al arrancar).
 - `server/Data/`: modelo (`Models.cs`), contexto con filtros por tenant, alta de barbería, seeder.
