@@ -13,6 +13,7 @@ public static class DbSeeder
     {
         var db = services.GetRequiredService<ReservaDbContext>();
         var hasher = services.GetRequiredService<IPasswordHasher<Usuario>>();
+        var time = services.GetRequiredService<TimeProvider>();
 
         if (!await db.Usuarios.AnyAsync(u => u.Rol == Roles.SuperAdmin))
         {
@@ -41,7 +42,7 @@ public static class DbSeeder
         {
             var email = config["Seed:DemoEmail"] ?? "demo@local.test";
             var password = config["Seed:DemoPassword"] ?? throw new InvalidOperationException("Falta Seed:DemoPassword.");
-            var barberia = await BarberiaAlta.CrearAsync(db, hasher, "Barbería Demo", "demo", email, password);
+            var barberia = await BarberiaAlta.CrearAsync(db, hasher, time, "Barbería Demo", "demo", email, password);
 
             db.Barberos.Add(new Barbero { BarberiaId = barberia.Id, Nombre = "Diego", Especialidad = "Degradé" });
             barberia.WhatsApp = "59899000000";

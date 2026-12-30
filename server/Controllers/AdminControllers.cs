@@ -14,19 +14,17 @@ namespace ReservaBackend.Controllers;
 public abstract class AdminControllerBase : ControllerBase
 {
     protected readonly ReservaDbContext Db;
-    protected readonly ITenantContext Tenant;
 
-    protected AdminControllerBase(ReservaDbContext db, ITenantContext tenant)
+    protected AdminControllerBase(ReservaDbContext db)
     {
         Db = db;
-        Tenant = tenant;
     }
 }
 
 [Route("api/admin/reservas")]
 public class AdminReservasController : AdminControllerBase
 {
-    public AdminReservasController(ReservaDbContext db, ITenantContext tenant) : base(db, tenant) { }
+    public AdminReservasController(ReservaDbContext db) : base(db) { }
 
     [HttpGet]
     public async Task<IActionResult> Listar() =>
@@ -49,7 +47,7 @@ public class AdminReservasController : AdminControllerBase
 [Route("api/admin/servicios")]
 public class AdminServiciosController : AdminControllerBase
 {
-    public AdminServiciosController(ReservaDbContext db, ITenantContext tenant) : base(db, tenant) { }
+    public AdminServiciosController(ReservaDbContext db) : base(db) { }
 
     [HttpGet]
     public async Task<IActionResult> Listar() =>
@@ -90,7 +88,7 @@ public class AdminServiciosController : AdminControllerBase
 [Route("api/admin/barberos")]
 public class AdminBarberosController : AdminControllerBase
 {
-    public AdminBarberosController(ReservaDbContext db, ITenantContext tenant) : base(db, tenant) { }
+    public AdminBarberosController(ReservaDbContext db) : base(db) { }
 
     [HttpGet]
     public async Task<IActionResult> Listar() =>
@@ -130,7 +128,7 @@ public class AdminBarberosController : AdminControllerBase
 [Route("api/admin/horarios")]
 public class AdminHorariosController : AdminControllerBase
 {
-    public AdminHorariosController(ReservaDbContext db, ITenantContext tenant) : base(db, tenant) { }
+    public AdminHorariosController(ReservaDbContext db) : base(db) { }
 
     [HttpPost]
     public async Task<IActionResult> Crear([FromBody] HorarioRequest request)
@@ -158,19 +156,24 @@ public class AdminHorariosController : AdminControllerBase
 [Route("api/admin/config")]
 public class AdminConfigController : AdminControllerBase
 {
-    public AdminConfigController(ReservaDbContext db, ITenantContext tenant) : base(db, tenant) { }
+    private readonly ITenantContext _tenant;
+
+    public AdminConfigController(ReservaDbContext db, ITenantContext tenant) : base(db)
+    {
+        _tenant = tenant;
+    }
 
     [HttpGet]
     public async Task<IActionResult> Obtener()
     {
-        var b = await Db.Barberias.AsNoTracking().FirstAsync(x => x.Id == Tenant.BarberiaId);
+        var b = await Db.Barberias.AsNoTracking().FirstAsync(x => x.Id == _tenant.BarberiaId);
         return Ok(new { nombreNegocio = b.Nombre, whatsapp = b.WhatsApp, prefijo = b.Prefijo, capacidad = b.Capacidad, slug = b.Slug });
     }
 
     [HttpPut]
     public async Task<IActionResult> Guardar([FromBody] ConfigRequest request)
     {
-        var b = await Db.Barberias.FirstAsync(x => x.Id == Tenant.BarberiaId);
+        var b = await Db.Barberias.FirstAsync(x => x.Id == _tenant.BarberiaId);
         b.Nombre = request.NombreNegocio.Trim();
         b.WhatsApp = request.WhatsApp;
         b.Prefijo = request.Prefijo;

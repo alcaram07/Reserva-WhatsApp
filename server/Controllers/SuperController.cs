@@ -17,14 +17,16 @@ public class SuperController : ControllerBase
 {
     private readonly ReservaDbContext _db;
     private readonly IPasswordHasher<Usuario> _hasher;
-    private readonly TokenService _tokens;
+    private readonly ITokenService _tokens;
+    private readonly TimeProvider _time;
     private readonly ILogger<SuperController> _logger;
 
-    public SuperController(ReservaDbContext db, IPasswordHasher<Usuario> hasher, TokenService tokens, ILogger<SuperController> logger)
+    public SuperController(ReservaDbContext db, IPasswordHasher<Usuario> hasher, ITokenService tokens, TimeProvider time, ILogger<SuperController> logger)
     {
         _db = db;
         _hasher = hasher;
         _tokens = tokens;
+        _time = time;
         _logger = logger;
     }
 
@@ -75,7 +77,7 @@ public class SuperController : ControllerBase
         if (await _db.Usuarios.AnyAsync(u => u.Email == email))
             return Conflict(new { error = "Ya existe un usuario con ese email." });
 
-        var barberia = await BarberiaAlta.CrearAsync(_db, _hasher, request.Nombre, slug, email, request.AdminPassword, request.Barbero);
+        var barberia = await BarberiaAlta.CrearAsync(_db, _hasher, _time, request.Nombre, slug, email, request.AdminPassword, request.Barbero);
         return Ok(new { barberia.Id, barberia.Slug, barberia.Nombre, barberia.Activa });
     }
 

@@ -14,9 +14,9 @@ public class AuthController : ControllerBase
 {
     private readonly ReservaDbContext _db;
     private readonly IPasswordHasher<Usuario> _hasher;
-    private readonly TokenService _tokens;
+    private readonly ITokenService _tokens;
 
-    public AuthController(ReservaDbContext db, IPasswordHasher<Usuario> hasher, TokenService tokens)
+    public AuthController(ReservaDbContext db, IPasswordHasher<Usuario> hasher, ITokenService tokens)
     {
         _db = db;
         _hasher = hasher;

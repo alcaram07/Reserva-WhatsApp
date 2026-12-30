@@ -10,9 +10,9 @@ namespace ReservaBackend.Tenancy;
 public class TenantPorSlugFilter : IAsyncActionFilter
 {
     private readonly ReservaDbContext _db;
-    private readonly ITenantContext _tenant;
+    private readonly ITenantContextSetter _tenant;
 
-    public TenantPorSlugFilter(ReservaDbContext db, ITenantContext tenant)
+    public TenantPorSlugFilter(ReservaDbContext db, ITenantContextSetter tenant)
     {
         _db = db;
         _tenant = tenant;
@@ -40,9 +40,9 @@ public class TenantPorSlugFilter : IAsyncActionFilter
 public class TenantPorClaimFilter : IAsyncActionFilter
 {
     private readonly ReservaDbContext _db;
-    private readonly ITenantContext _tenant;
+    private readonly ITenantContextSetter _tenant;
 
-    public TenantPorClaimFilter(ReservaDbContext db, ITenantContext tenant)
+    public TenantPorClaimFilter(ReservaDbContext db, ITenantContextSetter tenant)
     {
         _db = db;
         _tenant = tenant;
