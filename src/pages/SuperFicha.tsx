@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle, Check } from 'lucide-react'
 import { mensajeDeError, request } from '../api'
 import { useAuth } from '../auth-context'
 import { EnlaceCopiable } from '../EnlaceCopiable'
 import { MensajeBienvenida } from '../MensajeBienvenida'
+import { RutaProtegida } from '../RutaProtegida'
 import { useToast } from '../toast-context'
 import type { BarberiaResumen } from '../types'
 import { useCarga } from '../useCarga'
@@ -12,12 +13,7 @@ import { useEntrarComoAdmin } from '../useEntrarComoAdmin'
 
 /** Ficha de una barbería: todo lo que el superadmin puede ver y hacer sobre ella, en un solo lugar. */
 export default function SuperFicha() {
-  const { session } = useAuth()
-  if (!session || session.rol !== 'superadmin') {
-    // Un superadmin que acaba de pasar a administrar una barbería (token de admin + superToken) va a su panel.
-    return <Navigate to={session?.superToken ? '/admin' : '/super'} replace />
-  }
-  return <Ficha />
+  return <RutaProtegida rol="superadmin"><Ficha /></RutaProtegida>
 }
 
 type Accion = 'editar' | 'password' | 'desactivar' | null

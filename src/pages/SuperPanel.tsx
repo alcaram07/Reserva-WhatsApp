@@ -4,35 +4,20 @@ import { AlertTriangle, Check, Plus } from 'lucide-react'
 import { useAuth } from '../auth-context'
 import { pendientes } from '../barberia-estado'
 import { EnlaceCopiable } from '../EnlaceCopiable'
-import { Login } from '../Login'
 import { MensajeBienvenida } from '../MensajeBienvenida'
+import { RutaProtegida } from '../RutaProtegida'
 import type { BarberiaResumen } from '../types'
 import { useCarga } from '../useCarga'
 import { useEntrarComoAdmin } from '../useEntrarComoAdmin'
 import { NuevaBarberia, type BarberiaCreada } from './NuevaBarberia'
 
 export default function SuperPanel() {
-  const { session, cerrarSesion, volverASuperadmin } = useAuth()
-
-  if (!session || session.rol !== 'superadmin') {
-    return (
-      <div className="app-container">
-        <header className="header"><h1>Plataforma</h1><p>Acceso del superadministrador</p></header>
-        <main className="main-content">
-          {session?.superToken && (
-            <div className="banner-super" role="status">
-              <span>Estás administrando <strong>{session.nombreNegocio}</strong> como superadmin.</span>
-              <button className="btn-icon" onClick={volverASuperadmin}>Volver a la plataforma</button>
-            </div>
-          )}
-          <Login titulo="Acceso superadmin" rolEsperado="superadmin" />
-        </main>
-        <footer className="footer"><p><Link to="/">← Inicio</Link></p></footer>
-      </div>
-    )
-  }
-
-  return <Barberias email={session.email} onSalir={cerrarSesion} />
+  const { session, cerrarSesion } = useAuth()
+  return (
+    <RutaProtegida rol="superadmin">
+      <Barberias email={session?.email ?? ''} onSalir={cerrarSesion} />
+    </RutaProtegida>
+  )
 }
 
 function Barberias({ email, onSalir }: { email: string; onSalir: () => void }) {

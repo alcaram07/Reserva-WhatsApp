@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { Check, MessageSquare, Pencil, Plus, Trash2, User, X } from 'lucide-react'
 import { mensajeDeError, request } from '../api'
 import { useAuth } from '../auth-context'
@@ -17,8 +17,10 @@ type Pestana = 'reservas' | 'servicios' | 'barberos' | 'config'
 export default function AdminPanel() {
   const { session, cerrarSesion, volverASuperadmin } = useAuth()
   const [pestana, setPestana] = useState<Pestana>('reservas')
+  const location = useLocation()
 
-  if (!session || session.rol !== 'admin' || !session.slug) return <Navigate to="/acceso" replace />
+  if (!session) return <Navigate to="/acceso" replace state={{ desde: location.pathname }} />
+  if (session.rol !== 'admin' || !session.slug) return <Navigate to="/super" replace />
 
   const slug = session.slug
   const enlace = `${window.location.origin}/b/${slug}`

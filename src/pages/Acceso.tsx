@@ -1,12 +1,16 @@
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth-context'
 import { Login } from '../Login'
 
 /** Acceso único: el mismo formulario para la plataforma y para cada barbería; después redirige según la cuenta. */
 export default function Acceso() {
   const { session } = useAuth()
+  const location = useLocation()
+  // Solo se vuelve a rutas internas de la plataforma (evita redirecciones a cualquier otra dirección).
+  const desde = (location.state as { desde?: unknown } | null)?.desde
+  const destinoSuper = typeof desde === 'string' && /^\/super(\/[\w-]+)*$/.test(desde) ? desde : '/super'
 
-  if (session?.rol === 'superadmin') return <Navigate to="/super" replace />
+  if (session?.rol === 'superadmin') return <Navigate to={destinoSuper} replace />
   if (session?.rol === 'admin' && session.slug) return <Navigate to="/admin" replace />
 
   return (
@@ -17,7 +21,7 @@ export default function Acceso() {
         <p>Entrá con el email y la contraseña que te dio la plataforma</p>
       </header>
       <main className="main-content">
-        <Login titulo="Ingresar" conAyuda />
+        <Login titulo="Ingresar" />
         <details className="ayuda-acceso">
           <summary>¿No podés entrar?</summary>
           <ul>
