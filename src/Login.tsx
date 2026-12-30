@@ -2,19 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { mensajeDeError, request } from './api'
 import { useAuth } from './auth-context'
-import type { LoginResponse, Rol, Session } from './types'
+import type { LoginResponse, Session } from './types'
 
-interface Props {
-  titulo: string
-  /** Si se indica, solo acepta ese rol; si no, acepta cualquiera (acceso único). */
-  rolEsperado?: Rol
-  /** Barbería a la que se intenta entrar (solo para admins). */
-  slug?: string
-  /** Si hay un bloque de ayuda debajo del formulario, el error lo menciona. */
-  conAyuda?: boolean
-}
-
-export function Login({ titulo, rolEsperado, slug, conAyuda }: Props) {
+/** Formulario de login único: sirve para cualquier rol y después se redirige según la cuenta. */
+export function Login({ titulo }: { titulo: string }) {
   const { iniciarSesion } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -27,11 +18,7 @@ export function Login({ titulo, rolEsperado, slug, conAyuda }: Props) {
     setError('')
     setEnviando(true)
     try {
-      const r = await request<LoginResponse>('/api/auth/login', { method: 'POST', body: { email, password, slug } })
-      if (rolEsperado && r.rol !== rolEsperado) {
-        setError('Esta cuenta no tiene acceso a esta sección.')
-        return
-      }
+      const r = await request<LoginResponse>('/api/auth/login', { method: 'POST', body: { email, password } })
       const sesion: Session = { token: r.token, rol: r.rol, email: r.email, slug: r.slug, nombreNegocio: r.nombreNegocio }
       iniciarSesion(sesion)
     } catch (err) {
@@ -64,7 +51,7 @@ export function Login({ titulo, rolEsperado, slug, conAyuda }: Props) {
         {error && (
           <p className="error-message" role="alert">
             {error}
-            {conAyuda && <> Revisá el email y la contraseña, o mirá «¿No podés entrar?» más abajo.</>}
+            {' '}Revisá el email y la contraseña, o mirá «¿No podés entrar?» más abajo.
           </p>
         )}
         <button type="submit" className="btn-primary" disabled={enviando}>
