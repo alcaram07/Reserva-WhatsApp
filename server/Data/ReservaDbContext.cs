@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using ReservaBackend.Tenancy;
 
@@ -46,7 +47,6 @@ public class ReservaDbContext : DbContext
             e.Property(x => x.Nombre).HasMaxLength(100).IsRequired();
             e.Property(x => x.Especialidad).HasMaxLength(100);
             e.HasIndex(x => x.BarberiaId);
-            e.HasQueryFilter(x => x.BarberiaId == TenantId);
         });
 
         modelBuilder.Entity<Servicio>(e =>
@@ -55,14 +55,12 @@ public class ReservaDbContext : DbContext
             e.Property(x => x.Precio).HasMaxLength(30);
             e.Property(x => x.Duracion).HasMaxLength(30);
             e.HasIndex(x => x.BarberiaId);
-            e.HasQueryFilter(x => x.BarberiaId == TenantId);
         });
 
         modelBuilder.Entity<Horario>(e =>
         {
             e.Property(x => x.Hora).HasMaxLength(5).IsRequired();
             e.HasIndex(x => new { x.BarberiaId, x.Hora }).IsUnique();
-            e.HasQueryFilter(x => x.BarberiaId == TenantId);
         });
 
         modelBuilder.Entity<Reserva>(e =>
@@ -74,14 +72,27 @@ public class ReservaDbContext : DbContext
             e.Property(x => x.Fecha).HasMaxLength(10).IsRequired();
             e.Property(x => x.Hora).HasMaxLength(5).IsRequired();
             e.HasIndex(x => new { x.BarberiaId, x.Fecha, x.Hora });
-            e.HasQueryFilter(x => x.BarberiaId == TenantId);
         });
 
-        // Todas las entidades de tenant referencian a su barbería (si se borra la barbería, se borran sus datos).
-        foreach (var tipo in new[] { typeof(Barbero), typeof(Servicio), typeof(Horario), typeof(Reserva) })
+        // Toda entidad que implemente ITenantEntity queda aislada por barbería sin tener que acordarse de configurarla:
+        // se descubre por su tipo, así una entidad nueva no puede quedar sin filtro por olvido.
+        var tiposDeTenant = modelBuilder.Model.GetEntityTypes()
+            .Select(t => t.ClrType)
+            .Where(t => typeof(ITenantEntity).IsAssignableFrom(t))
+            .ToList();
+        var configurar = typeof(ReservaDbContext).GetMethod(nameof(AislarPorTenant), BindingFlags.NonPublic | BindingFlags.Instance)!;
+        foreach (var tipo in tiposDeTenant)
+            configurar.MakeGenericMethod(tipo).Invoke(this, new object[] { modelBuilder });
+    }
+
+    /// <summary>Filtro global por tenant y relación con su barbería (si se borra la barbería, se borran sus datos).</summary>
+    private void AislarPorTenant<T>(ModelBuilder modelBuilder) where T : class, ITenantEntity
+    {
+        modelBuilder.Entity<T>(e =>
         {
-            modelBuilder.Entity(tipo).HasOne(typeof(Barberia)).WithMany().HasForeignKey("BarberiaId").OnDelete(DeleteBehavior.Cascade);
-        }
+            e.HasQueryFilter(x => x.BarberiaId == TenantId);
+            e.HasOne<Barberia>().WithMany().HasForeignKey(x => x.BarberiaId).OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

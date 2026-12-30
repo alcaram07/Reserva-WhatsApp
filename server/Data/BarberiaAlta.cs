@@ -7,7 +7,7 @@ namespace ReservaBackend.Data;
 public static class BarberiaAlta
 {
     public static async Task<Barberia> CrearAsync(
-        ReservaDbContext db, IPasswordHasher<Usuario> hasher,
+        ReservaDbContext db, IPasswordHasher<Usuario> hasher, TimeProvider time,
         string nombre, string slug, string adminEmail, string adminPassword, string? primerBarbero = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -19,7 +19,7 @@ public static class BarberiaAlta
             Prefijo = "598",
             Capacidad = 1,
             Activa = true,
-            FechaCreacion = DateTime.UtcNow,
+            FechaCreacion = time.GetUtcNow().UtcDateTime,
         };
         db.Barberias.Add(barberia);
         await db.SaveChangesAsync();

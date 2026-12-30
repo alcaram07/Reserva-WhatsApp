@@ -10,7 +10,8 @@ Aplicación de reservas para barberías. **Una sola instalación** (un frontend,
 
 ### Multi-tenancy
 - Cada barbería es una fila de `Barberias` con un **slug** único (ej. `barberia-juan`). Sus datos viven en `Servicios`, `Barberos`, `Horarios` y `Reservas`, todos con `BarberiaId`.
-- `ReservaDbContext` aplica un **filtro global** por `BarberiaId` a esas cuatro tablas y asigna el tenant automáticamente al insertar. Si no hay tenant resuelto el filtro no devuelve nada (falla "cerrado").
+- `ReservaDbContext` aplica un **filtro global** por `BarberiaId` a toda entidad que implemente `ITenantEntity` (se descubre por tipo: una entidad nueva queda aislada sin configurarla a mano) y asigna el tenant automáticamente al insertar. Si no hay tenant resuelto el filtro no devuelve nada (falla "cerrado").
+- El tenant se lee con `ITenantContext` (solo lectura) y solo lo fijan los dos filtros, a través de `ITenantContextSetter`; una vez resuelto no se puede cambiar dentro de la petición.
 - El tenant **nunca viene del cuerpo de la petición**:
   - rutas públicas `api/b/{slug}/...` → se resuelve por el slug de la URL (`TenantPorSlugFilter`);
   - rutas `api/admin/...` → se resuelve por el claim `barberia_id` del JWT (`TenantPorClaimFilter`, que además exige que la barbería siga activa).
@@ -119,5 +120,7 @@ Carbón, crema y cobre, con títulos serif. Todo sale de variables CSS en `src/i
 - `server/Program.cs`: configuración (DB, JWT, CORS, límites, migraciones al arrancar).
 - `server/Data/`: modelo (`Models.cs`), contexto con filtros por tenant, alta de barbería, seeder.
 - `server/Tenancy/`: resolución del tenant por slug o por token.
+- `server/Reservas/`: `ReservaService` (reglas de reserva: validaciones, cupo y transacción serializable); el controlador solo traduce su resultado a HTTP. El choque de concurrencia lo detecta `IDetectorDeConcurrencia` (implementación de PostgreSQL en `server/Data/`), así la lógica no depende de Npgsql.
+- `server/Auth/`: `ITokenService` / `TokenService` (emisión de JWT). El reloj se inyecta con `TimeProvider` para poder fijar la hora en pruebas.
 - `server/Controllers/`: `PublicoController`, `AdminControllers`, `SuperController`, `AuthController`.
 - `src/api.ts`: cliente HTTP · `src/pages/`: Reservar, AdminPanel, SuperPanel (listado y alta en 3 pasos, `NuevaBarberia`), SuperFicha, Landing.

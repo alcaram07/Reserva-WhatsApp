@@ -10,6 +10,7 @@ using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using ReservaBackend.Auth;
 using ReservaBackend.Data;
+using ReservaBackend.Reservas;
 using ReservaBackend.Tenancy;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -42,7 +43,13 @@ else
     connectionString = config.GetConnectionString("DefaultConnection") ?? "Data Source=barberia.db";
 }
 
-builder.Services.AddScoped<ITenantContext, TenantContext>();
+// Un solo objeto por petición, visible como lectura (ITenantContext) o como escritura (solo para los filtros).
+builder.Services.AddScoped<TenantContext>();
+builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+builder.Services.AddScoped<ITenantContextSetter>(sp => sp.GetRequiredService<TenantContext>());
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IDetectorDeConcurrencia, DetectorDeConcurrenciaNpgsql>();
+builder.Services.AddScoped<IReservaService, ReservaService>();
 builder.Services.AddDbContext<ReservaDbContext>(options =>
 {
     if (usarPostgres)
@@ -63,8 +70,8 @@ var jwtSecret = config["JWT_SECRET"] ?? config["Jwt:Key"];
 if (string.IsNullOrEmpty(jwtSecret) || jwtSecret.Length < 32)
     throw new InvalidOperationException("Falta JWT_SECRET (mínimo 32 caracteres). Definila como variable de entorno.");
 
-var tokens = new TokenService(jwtSecret);
-builder.Services.AddSingleton(tokens);
+var claveJwt = TokenService.CrearClave(jwtSecret);
+builder.Services.AddSingleton<ITokenService>(sp => new TokenService(claveJwt, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -76,7 +83,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = false,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = tokens.Key,
+            IssuerSigningKey = claveJwt,
             NameClaimType = "sub",
             RoleClaimType = TokenService.ClaimRole,
             ClockSkew = TimeSpan.FromMinutes(1),
