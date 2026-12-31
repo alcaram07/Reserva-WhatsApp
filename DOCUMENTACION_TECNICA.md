@@ -92,11 +92,26 @@ Al guardarse una reserva, el backend puede avisar solo al WhatsApp de la barber�
 | `WHATSAPP_TOKEN` | sí | token permanente de un *usuario del sistema* de Meta Business (secreto: solo en Render) |
 | `WHATSAPP_PHONE_NUMBER_ID` | sí | ID del número emisor (panel de WhatsApp en developers.facebook.com, no es el teléfono) |
 | `WHATSAPP_TEMPLATE` | no (`nueva_reserva`) | nombre de la plantilla aprobada |
-| `WHATSAPP_TEMPLATE_LANG` | no (`es`) | código de idioma de la plantilla |
+| `WHATSAPP_TEMPLATE_LANG` | no (`es`) | código de idioma de la plantilla; **debe coincidir exactamente con el idioma elegido en Meta**: si la plantilla es «Español (Uruguay)» hay que poner `es_UY` |
 | `WHATSAPP_API_VERSION` | no (`v21.0`) | versión de la Graph API |
 | `WHATSAPP_API_URL` | no | solo para pruebas con un Meta falso |
 
-**Plantilla** (categoría *Utility*, idioma español), con 7 variables en este orden: `{{1}}` barbería, `{{2}}` cliente, `{{3}}` teléfono del cliente, `{{4}}` servicio, `{{5}}` barbero, `{{6}}` fecha (dd/mm/aaaa), `{{7}}` hora. Ejemplo de texto: *«Nueva reserva en {{1}}: {{2}} ({{3}}) reservó {{4}} con {{5}} el {{6}} a las {{7}}.»*
+**Plantilla** (categoría *Utilidad*/*Utility*, nombre `nueva_reserva`), con 7 variables en este orden: `{{1}}` barbería, `{{2}}` cliente, `{{3}}` teléfono del cliente, `{{4}}` servicio, `{{5}}` barbero, `{{6}}` fecha (dd/mm/aaaa), `{{7}}` hora. Meta rechaza cuerpos que empiezan o terminan con una variable o que tienen demasiadas variables para su longitud, así que el texto que se usó (y se aceptó para revisión) es:
+
+```
+Hola, tenés una nueva reserva en {{1}}.
+
+Cliente: {{2}}
+Teléfono: {{3}}
+Servicio: {{4}}
+Barbero: {{5}}
+Fecha: {{6}}
+Hora: {{7}} hs
+
+Revisá todos los detalles en tu panel de administración.
+```
+
+Muestras que pide Meta para las variables: Barbería Demo, Juan Pérez, 099123456, Corte, Mateo, 15/01/2027, 15:30. Encabezado, pie y botones, vacíos. Si el editor de Meta deforma las llaves al pegar (`{{{3}}`), vaciar el cuadro, recargar la página y usar el botón *Agregar variable* en lugar de escribir las llaves a mano. El texto es libre mientras conserve las 7 variables en ese orden; si se cambia el orden o la cantidad hay que cambiar también `WhatsAppCloudNotifier.Variables`.
 
 **Cómo funciona** (`server/Notificaciones/`): `ReservaService` encola un `AvisoReserva` cuando la reserva ya está guardada; `AvisosWorker` (servicio en segundo plano) lo envía con `WhatsAppCloudNotifier`. Una caída de Meta nunca demora ni hace fallar una reserva. Ante un error pasajero (red, 429, 5xx) reintenta 2 veces (a los 2 s y a los 10 s); ante uno definitivo (401 token inválido, plantilla inexistente, número inválido) no reintenta. Los fallos quedan en el log con el código de error de Meta (nunca el token ni teléfonos). La cola vive en memoria: si Render reinicia el servicio en ese instante, el aviso pendiente se pierde (la reserva sí queda guardada y visible en `/admin`).
 
