@@ -3,12 +3,15 @@ import { mensajeDeError, request } from '../api'
 import { useAuth } from '../auth-context'
 import { slugificar } from '../barberia-estado'
 import { useToast } from '../toast-context'
+import type { InvitacionGenerada } from '../types'
 
 export interface BarberiaCreada {
   id: number
   nombre: string
   slug: string
   adminEmail: string
+  /** Solo si el dueño no tiene contraseña inicial: el enlace para que la elija (se ve una única vez). */
+  invitacion?: { enlace: string; expiraEn: string }
 }
 
 const PASOS = ['Barbería', 'Primer barbero', 'Dueño'] as const
@@ -38,12 +41,17 @@ export function NuevaBarberia({ onCreada, onCancelar }: { onCreada: (b: Barberia
     const slug = datos.slug.trim().toLowerCase()
     const adminEmail = datos.adminEmail.trim().toLowerCase()
     try {
-      const r = await request<{ id: number; nombre: string; slug: string }>('/api/super/barberias', {
+      // Sin contraseña el backend genera una invitación y el dueño elige la suya.
+      const adminPassword = datos.adminPassword || undefined
+      const r = await request<{ id: number; nombre: string; slug: string; invitacion: InvitacionGenerada | null }>('/api/super/barberias', {
         method: 'POST',
         token: session?.token,
-        body: { nombre: datos.nombre.trim(), slug, adminEmail, adminPassword: datos.adminPassword, barbero: datos.barbero.trim() },
+        body: { nombre: datos.nombre.trim(), slug, adminEmail, adminPassword, barbero: datos.barbero.trim() },
       })
-      onCreada({ id: r.id, nombre: r.nombre, slug: r.slug, adminEmail })
+      onCreada({
+        id: r.id, nombre: r.nombre, slug: r.slug, adminEmail,
+        invitacion: r.invitacion ? { enlace: `${window.location.origin}/invitacion/${r.invitacion.token}`, expiraEn: r.invitacion.expiraEn } : undefined,
+      })
     } catch (err) {
       // Un conflicto casi siempre es el slug o el email: se vuelve al paso donde se corrige.
       toast.error(mensajeDeError(err))
@@ -93,11 +101,18 @@ export function NuevaBarberia({ onCreada, onCancelar }: { onCreada: (b: Barberia
             <label htmlFor="b-email">Email del dueño</label>
             <input id="b-email" type="email" required maxLength={200} value={datos.adminEmail} onChange={(e) => setDatos({ ...datos, adminEmail: e.target.value })} />
           </div>
-          <div className="form-group">
-            <label htmlFor="b-pass">Contraseña inicial (mínimo 8 caracteres)</label>
-            <input id="b-pass" type="password" autoComplete="new-password" required minLength={8} value={datos.adminPassword} onChange={(e) => setDatos({ ...datos, adminPassword: e.target.value })} />
-            <p className="texto-suave">Con este email y esta contraseña el dueño entra desde «Soy una barbería». Pasásela por un canal seguro.</p>
-          </div>
+          <p className="texto-suave">
+            Al crear la barbería vas a recibir un <strong>enlace de invitación</strong> para mandarle al dueño: con él elige su propia contraseña.
+            Vos nunca la conocés y no hace falta pasarla por chat.
+          </p>
+          <details className="contrasenia-manual">
+            <summary>Prefiero definir yo la contraseña</summary>
+            <div className="form-group">
+              <label htmlFor="b-pass">Contraseña inicial (mínimo 8 caracteres)</label>
+              <input id="b-pass" type="password" autoComplete="new-password" minLength={8} value={datos.adminPassword} onChange={(e) => setDatos({ ...datos, adminPassword: e.target.value })} />
+              <p className="texto-suave">Si la completás, no se genera invitación: el dueño entra desde «Entrar a mi panel» y vos le pasás la contraseña por un canal seguro.</p>
+            </div>
+          </details>
         </>
       )}
 

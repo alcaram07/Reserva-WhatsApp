@@ -63,6 +63,23 @@ export interface BarberiaResumen {
   servicios: number
   horarios: number
   whatsappConfigurado: boolean
+  /** false mientras el dueño no eligió su contraseña (invitación sin aceptar). */
+  duenioTienePassword: boolean
+  /** Vencimiento de la invitación todavía utilizable, o null si no hay ninguna. */
+  invitacionPendienteHasta: string | null
+}
+
+/** Invitación recién generada: el código solo se ve en este momento (en el servidor queda su hash). */
+export interface InvitacionGenerada {
+  token: string
+  expiraEn: string
+}
+
+/** Lo que se muestra en la pantalla de la invitación antes de elegir la contraseña. */
+export interface InvitacionInfo {
+  email: string
+  nombreNegocio: string | null
+  expiraEn: string
 }
 
 export type Rol = 'admin' | 'superadmin'

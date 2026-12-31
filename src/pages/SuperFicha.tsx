@@ -7,7 +7,7 @@ import { EnlaceCopiable } from '../EnlaceCopiable'
 import { MensajeBienvenida } from '../MensajeBienvenida'
 import { RutaProtegida } from '../RutaProtegida'
 import { useToast } from '../toast-context'
-import type { BarberiaResumen } from '../types'
+import type { BarberiaResumen, InvitacionGenerada } from '../types'
 import { useCarga } from '../useCarga'
 import { useEntrarComoAdmin } from '../useEntrarComoAdmin'
 
@@ -29,6 +29,8 @@ function Ficha() {
   const [formEdit, setFormEdit] = useState({ slug: '', adminEmail: '' })
   const [password, setPassword] = useState('')
   const [enCurso, setEnCurso] = useState(false)
+  // El código de la invitación solo se ve cuando se genera: después en el servidor queda su hash.
+  const [invitacion, setInvitacion] = useState<{ enlace: string; expiraEn: string } | null>(null)
 
   const b = barberias.data?.find((x) => x.id === id)
   const origen = window.location.origin
@@ -40,6 +42,20 @@ function Ficha() {
       toast.exito(mensajeOk)
       barberias.recargar()
       setAccion(null)
+    } catch (e) {
+      toast.error(mensajeDeError(e))
+    } finally {
+      setEnCurso(false)
+    }
+  }
+
+  async function generarInvitacion() {
+    setEnCurso(true)
+    try {
+      const r = await request<InvitacionGenerada>(`/api/super/barberias/${id}/invitacion`, { method: 'POST', token: session?.token })
+      setInvitacion({ enlace: `${origen}/invitacion/${r.token}`, expiraEn: r.expiraEn })
+      toast.exito('Invitación generada')
+      barberias.recargar()
     } catch (e) {
       toast.error(mensajeDeError(e))
     } finally {
@@ -115,6 +131,7 @@ function Ficha() {
             <section className="config-card" aria-labelledby="f-duenio">
               <h3 id="f-duenio">Dueño y acceso</h3>
               <p>Email: <strong>{b.adminEmail ?? 'sin admin'}</strong></p>
+              <p className="estado-acceso">{estadoAcceso(b)}</p>
 
               {accion === 'editar' ? (
                 <form onSubmit={guardarEdicion}>
@@ -148,7 +165,7 @@ function Ficha() {
               ) : (
                 <div className="acciones">
                   <button type="button" className="btn-icon" onClick={() => abrirEdicion(b)}>Editar slug y email</button>
-                  <button type="button" className="btn-icon" onClick={() => setAccion('password')}>Cambiar contraseña</button>
+                  <button type="button" className="btn-icon" onClick={() => setAccion('password')}>Definir contraseña a mano</button>
                 </div>
               )}
             </section>
@@ -156,7 +173,34 @@ function Ficha() {
             {b.adminEmail && (
               <section className="config-card" aria-labelledby="f-avisar">
                 <h3 id="f-avisar">Avisar al dueño</h3>
-                <MensajeBienvenida nombre={b.nombre} slug={b.slug} adminEmail={b.adminEmail} />
+                {invitacion ? (
+                  <>
+                    <p className="aviso-invitacion" role="status">
+                      <strong>Enlace listo.</strong> Se muestra solo ahora (vence el {new Date(invitacion.expiraEn).toLocaleDateString('es-UY')} y sirve una vez). Si lo perdés, generá otro: el anterior deja de funcionar.
+                    </p>
+                    <EnlaceCopiable url={invitacion.enlace} etiqueta="enlace de invitación del dueño" />
+                    <MensajeBienvenida nombre={b.nombre} slug={b.slug} adminEmail={b.adminEmail} invitacion={invitacion} />
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      {b.duenioTienePassword
+                        ? 'Si el dueño olvidó su contraseña, generá un enlace para que elija otra. Mientras no lo use, la actual sigue funcionando.'
+                        : 'El dueño todavía no eligió su contraseña. Generá un enlace de invitación y mandáselo: él la define y vos nunca la conocés.'}
+                    </p>
+                    <div className="acciones">
+                      <button type="button" className="btn-primary btn-auto" disabled={enCurso} onClick={() => void generarInvitacion()}>
+                        {enCurso ? 'Generando…' : b.duenioTienePassword ? 'Generar enlace para restablecer la contraseña' : 'Generar enlace de invitación'}
+                      </button>
+                    </div>
+                    {b.duenioTienePassword && (
+                      <details className="contrasenia-manual">
+                        <summary>Recordarle dónde entrar (sin contraseña)</summary>
+                        <MensajeBienvenida nombre={b.nombre} slug={b.slug} adminEmail={b.adminEmail} />
+                      </details>
+                    )}
+                  </>
+                )}
               </section>
             )}
 
@@ -189,6 +233,17 @@ function Ficha() {
       </main>
     </div>
   )
+}
+
+/** Frase para el superadmin: ¿el dueño ya puede entrar, está invitado o hay que invitarlo? */
+function estadoAcceso(b: BarberiaResumen): string {
+  const hasta = b.invitacionPendienteHasta ? new Date(b.invitacionPendienteHasta).toLocaleDateString('es-UY') : null
+  if (b.duenioTienePassword) {
+    return hasta ? `Ya tiene contraseña. Hay un enlace para restablecerla pendiente hasta el ${hasta}.` : 'Ya tiene contraseña y puede entrar.'
+  }
+  return hasta
+    ? `Invitación pendiente: todavía no eligió su contraseña (el enlace vence el ${hasta}).`
+    : 'Todavía no eligió su contraseña y no tiene un enlace vigente: generá una invitación.'
 }
 
 function Requisito({ ok, texto, falta }: { ok: boolean; texto: string; falta: string }) {

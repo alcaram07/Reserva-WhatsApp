@@ -10,6 +10,7 @@ using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using ReservaBackend.Auth;
 using ReservaBackend.Data;
+using ReservaBackend.Invitaciones;
 using ReservaBackend.Reservas;
 using ReservaBackend.Tenancy;
 
@@ -50,6 +51,7 @@ builder.Services.AddScoped<ITenantContextSetter>(sp => sp.GetRequiredService<Ten
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IDetectorDeConcurrencia, DetectorDeConcurrenciaNpgsql>();
 builder.Services.AddScoped<IReservaService, ReservaService>();
+builder.Services.AddScoped<IInvitacionService, InvitacionService>();
 builder.Services.AddDbContext<ReservaDbContext>(options =>
 {
     if (usarPostgres)

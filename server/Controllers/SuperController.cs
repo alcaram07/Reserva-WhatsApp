@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using ReservaBackend.Auth;
 using ReservaBackend.Data;
 using ReservaBackend.Dtos;
+using ReservaBackend.Invitaciones;
 
 namespace ReservaBackend.Controllers;
 
@@ -18,14 +19,16 @@ public class SuperController : ControllerBase
     private readonly ReservaDbContext _db;
     private readonly IPasswordHasher<Usuario> _hasher;
     private readonly ITokenService _tokens;
+    private readonly IInvitacionService _invitaciones;
     private readonly TimeProvider _time;
     private readonly ILogger<SuperController> _logger;
 
-    public SuperController(ReservaDbContext db, IPasswordHasher<Usuario> hasher, ITokenService tokens, TimeProvider time, ILogger<SuperController> logger)
+    public SuperController(ReservaDbContext db, IPasswordHasher<Usuario> hasher, ITokenService tokens, IInvitacionService invitaciones, TimeProvider time, ILogger<SuperController> logger)
     {
         _db = db;
         _hasher = hasher;
         _tokens = tokens;
+        _invitaciones = invitaciones;
         _time = time;
         _logger = logger;
     }
@@ -36,7 +39,13 @@ public class SuperController : ControllerBase
         var barberias = await _db.Barberias.AsNoTracking().OrderBy(b => b.Id).ToListAsync();
         var admins = await _db.Usuarios.AsNoTracking()
             .Where(u => u.Rol == Roles.Admin && u.BarberiaId != null)
-            .Select(u => new { u.BarberiaId, u.Email })
+            .Select(u => new { u.Id, u.BarberiaId, u.Email, TienePassword = u.PasswordHash != null })
+            .ToListAsync();
+        // Invitaciones todavía utilizables: sirven para mostrar si el dueño ya eligió su contraseña o está por hacerlo.
+        var ahora = _time.GetUtcNow().UtcDateTime;
+        var invitaciones = await _db.Invitaciones.AsNoTracking()
+            .Where(i => i.ConsumidaEn == null && i.ExpiraEn > ahora)
+            .GroupBy(i => i.UsuarioId).Select(g => new { UsuarioId = g.Key, Hasta = g.Max(i => i.ExpiraEn) })
             .ToListAsync();
         var reservas = await _db.Reservas.IgnoreQueryFilters().AsNoTracking()
             .GroupBy(r => r.BarberiaId).Select(g => new { BarberiaId = g.Key, Total = g.Count() })
@@ -46,15 +55,21 @@ public class SuperController : ControllerBase
         var servicios = await ContarPorBarberia(_db.Servicios);
         var horarios = await ContarPorBarberia(_db.Horarios);
 
-        return Ok(barberias.Select(b => new
+        return Ok(barberias.Select(b =>
         {
-            b.Id, b.Slug, b.Nombre, b.Activa, b.FechaCreacion,
-            adminEmail = admins.FirstOrDefault(a => a.BarberiaId == b.Id)?.Email,
-            reservas = reservas.FirstOrDefault(r => r.BarberiaId == b.Id)?.Total ?? 0,
-            barberos = barberos.GetValueOrDefault(b.Id),
-            servicios = servicios.GetValueOrDefault(b.Id),
-            horarios = horarios.GetValueOrDefault(b.Id),
-            whatsappConfigurado = !string.IsNullOrWhiteSpace(b.WhatsApp),
+            var admin = admins.FirstOrDefault(a => a.BarberiaId == b.Id);
+            return new
+            {
+                b.Id, b.Slug, b.Nombre, b.Activa, b.FechaCreacion,
+                adminEmail = admin?.Email,
+                duenioTienePassword = admin?.TienePassword ?? false,
+                invitacionPendienteHasta = admin is null ? null : invitaciones.FirstOrDefault(i => i.UsuarioId == admin.Id)?.Hasta,
+                reservas = reservas.FirstOrDefault(r => r.BarberiaId == b.Id)?.Total ?? 0,
+                barberos = barberos.GetValueOrDefault(b.Id),
+                servicios = servicios.GetValueOrDefault(b.Id),
+                horarios = horarios.GetValueOrDefault(b.Id),
+                whatsappConfigurado = !string.IsNullOrWhiteSpace(b.WhatsApp),
+            };
         }));
     }
 
@@ -78,7 +93,19 @@ public class SuperController : ControllerBase
             return Conflict(new { error = "Ya existe un usuario con ese email." });
 
         var barberia = await BarberiaAlta.CrearAsync(_db, _hasher, _time, request.Nombre, slug, email, request.AdminPassword, request.Barbero);
-        return Ok(new { barberia.Id, barberia.Slug, barberia.Nombre, barberia.Activa });
+
+        // Sin contraseña inicial, el dueño recibe una invitación para elegir la suya (el enlace se muestra una sola vez).
+        InvitacionCreada? invitacion = null;
+        if (string.IsNullOrEmpty(request.AdminPassword))
+        {
+            var admin = await _db.Usuarios.FirstAsync(u => u.BarberiaId == barberia.Id && u.Rol == Roles.Admin);
+            invitacion = await _invitaciones.CrearAsync(admin);
+        }
+        return Ok(new
+        {
+            barberia.Id, barberia.Slug, barberia.Nombre, barberia.Activa,
+            invitacion = invitacion is null ? null : new { token = invitacion.Token, expiraEn = invitacion.ExpiraEn },
+        });
     }
 
     /// <summary>Corrige el slug (enlace público) y el email del admin. El token usa el id de la barbería, no el slug.</summary>
@@ -151,7 +178,22 @@ public class SuperController : ControllerBase
         return Ok(new { barberia.Id, barberia.Activa });
     }
 
-    /// <summary>Sin envío de correos todavía: el superadmin restablece la contraseña del admin de una barbería.</summary>
+    /// <summary>
+    /// Genera un enlace de invitación para el dueño: sirve para la primera contraseña y también cuando la olvida.
+    /// Anula las invitaciones anteriores y el código solo se devuelve acá (en la base queda su hash).
+    /// </summary>
+    [HttpPost("{id:int}/invitacion")]
+    public async Task<IActionResult> Invitar(int id)
+    {
+        var admin = await _db.Usuarios.Include(u => u.Barberia).FirstOrDefaultAsync(u => u.BarberiaId == id && u.Rol == Roles.Admin);
+        if (admin is null) return NotFound(new { error = "La barbería no tiene usuario admin." });
+
+        var invitacion = await _invitaciones.CrearAsync(admin);
+        _logger.LogInformation("Invitación generada para el dueño de la barbería {Slug} (id {Id})", admin.Barberia?.Slug, id);
+        return Ok(new { token = invitacion.Token, expiraEn = invitacion.ExpiraEn, email = admin.Email });
+    }
+
+    /// <summary>Alternativa a la invitación: el superadmin define la contraseña del admin de una barbería.</summary>
     [HttpPut("{id:int}/password")]
     public async Task<IActionResult> CambiarPassword(int id, [FromBody] CambiarPasswordRequest request)
     {
