@@ -3,6 +3,7 @@ import { AuthProvider } from './AuthProvider'
 import { ToastProvider } from './ToastProvider'
 import Acceso from './pages/Acceso'
 import AdminPanel from './pages/AdminPanel'
+import Invitacion from './pages/Invitacion'
 import Landing from './pages/Landing'
 import Reservar from './pages/Reservar'
 import SuperFicha from './pages/SuperFicha'
@@ -38,6 +39,7 @@ export default function App() {
             {/* Enlace antiguo por barbería: el panel ahora es único. */}
             <Route path="/b/:slug/admin" element={<Navigate to="/admin" replace />} />
             <Route path="/acceso" element={<Acceso />} />
+            <Route path="/invitacion/:token" element={<Invitacion />} />
             <Route path="/super" element={<SuperPanel />} />
             <Route path="/super/barberias/:id" element={<SuperFicha />} />
             <Route path="*" element={<NoEncontrada />} />

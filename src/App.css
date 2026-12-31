@@ -367,9 +367,9 @@ button.service-card h3 { font-weight: 600; }
 .banner-super .btn-icon { color: var(--aviso-texto); border: 1px solid var(--aviso-borde); border-radius: 8px; text-decoration: none; }
 
 .barberia-creada { margin-bottom: 20px; border-color: var(--ok-borde); background: var(--ok-bg); }
-.datos-creada { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0; align-items: center; }
+.datos-creada { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; margin: 12px 0; align-items: start; }
 .datos-creada dt { font-weight: 600; }
-.datos-creada dd { margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; word-break: break-all; }
+.datos-creada dd { margin: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
 
 /* ---- Panel de plataforma: tarjetas por barbería, alta en pasos y ficha ---- */
 .barberias-lista { list-style: none; display: flex; flex-direction: column; gap: 14px; }
@@ -380,7 +380,8 @@ button.service-card h3 { font-weight: 600; }
 .estado-config { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; font-weight: 600; margin: 0; }
 .estado-config.lista { color: var(--ok-texto); }
 .estado-config.falta { color: var(--aviso-texto); }
-.enlace-copiable { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.enlace-copiable { display: inline-flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; max-width: 100%; }
+.enlace-copiable a { overflow-wrap: anywhere; min-width: 0; }
 
 .nueva-barberia { margin-bottom: 20px; }
 .pasos-alta { list-style: none; display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; padding: 0; }
@@ -409,3 +410,10 @@ button.service-card h3 { font-weight: 600; }
 .ayuda-acceso ul { margin: 10px 0 0 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-muted); }
 .mensaje-bienvenida { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .mensaje-bienvenida textarea { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 10px; font: inherit; font-size: 0.9rem; resize: vertical; background: #fff; color: var(--text-main); }
+
+/* ---- Invitación por enlace ---- */
+.contrasenia-manual { margin: 8px 0 14px; font-size: 0.95rem; }
+.contrasenia-manual summary { cursor: pointer; font-weight: 600; color: var(--primary-hover); margin-bottom: 10px; }
+.estado-acceso { font-size: 0.95rem; color: var(--text-muted); margin: 4px 0 12px; }
+.aviso-invitacion { background: var(--acento-suave); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; font-size: 0.95rem; color: var(--text-main); }
+.aviso-sesion { background: var(--aviso-bg); border: 1px solid var(--aviso-borde); color: var(--aviso-texto); border-radius: 10px; padding: 10px 12px; margin: 12px 0; font-size: 0.9rem; }

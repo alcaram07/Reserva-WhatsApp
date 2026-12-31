@@ -31,11 +31,13 @@ public class AuthController : ControllerBase
         var usuario = await _db.Usuarios.Include(u => u.Barberia).FirstOrDefaultAsync(u => u.Email == email);
 
         // Se verifica un hash también cuando el usuario no existe, para no delatarlo por el tiempo de respuesta.
-        var resultado = usuario is null
-            ? _hasher.VerifyHashedPassword(new Usuario(), HashFalso, request.Password)
-            : _hasher.VerifyHashedPassword(usuario, usuario.PasswordHash, request.Password);
+        // Sin contraseña todavía (invitación pendiente) no se puede entrar: mismo trato que un usuario inexistente.
+        var tieneClave = usuario?.PasswordHash is not null;
+        var resultado = tieneClave
+            ? _hasher.VerifyHashedPassword(usuario!, usuario!.PasswordHash!, request.Password)
+            : _hasher.VerifyHashedPassword(new Usuario(), HashFalso, request.Password);
 
-        if (usuario is null || resultado == PasswordVerificationResult.Failed)
+        if (usuario is null || !tieneClave || resultado == PasswordVerificationResult.Failed)
             return Unauthorized(new { error = "Credenciales incorrectas." });
 
         Barberia? barberia = null;

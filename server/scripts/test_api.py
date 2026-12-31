@@ -280,6 +280,62 @@ idd = [b for b in lista if b["slug"] == "barberia-d"][0]["id"]
 call("PUT", f"/api/super/barberias/{idd}/activa", {"activa": False}, tok_super)
 check("entrar a una desactivada -> 409", call("POST", f"/api/super/barberias/{idd}/entrar", token=tok_super)[0] == 409)
 
+print("== Invitación por enlace")
+s, r = call("POST", "/api/super/barberias", {"nombre": "Barbería F", "slug": "barberia-f", "adminEmail": "f@local.test", "barbero": "Luis"}, tok_super)
+inv = (r or {}).get("invitacion") if isinstance(r, dict) else None
+check("alta sin contraseña -> 200 con invitación", s == 200 and inv and len(inv.get("token", "")) >= 40 and inv.get("expiraEn"), (s, r))
+id_f = r["id"] if s == 200 else 0
+tok_inv = inv["token"] if inv else "x"
+s, r2 = call("POST", "/api/super/barberias", {"nombre": "Barbería G", "slug": "barberia-g", "adminEmail": "g@local.test", "adminPassword": "ClaveG#2026x"}, tok_super)
+check("alta con contraseña sigue sin invitación", s == 200 and r2.get("invitacion") is None, (s, r2))
+lista = call("GET", "/api/super/barberias", token=tok_super)[1]
+f = [b for b in lista if b["slug"] == "barberia-f"][0]
+c = [b for b in lista if b["slug"] == "barberia-c"][0]
+check("el listado marca a F sin contraseña y con invitación pendiente", f["duenioTienePassword"] is False and f["invitacionPendienteHasta"], f)
+check("el listado marca a C con contraseña y sin invitación", c["duenioTienePassword"] is True and c["invitacionPendienteHasta"] is None, c)
+check("sin contraseña elegida no se puede entrar", call("POST", "/api/auth/login", {"email": "f@local.test", "password": "cualquiera123"})[0] == 401)
+s, info = call("GET", f"/api/auth/invitacion/{tok_inv}")
+check("la invitación muestra email y barbería", s == 200 and info["email"] == "f@local.test" and info["nombreNegocio"] == "Barbería F", (s, info))
+check("código inventado -> 404", call("GET", "/api/auth/invitacion/codigo-que-no-existe")[0] == 404)
+check("código absurdamente largo -> 404", call("GET", "/api/auth/invitacion/" + "a" * 200)[0] == 404)
+check("aceptar con contraseña corta -> 400", call("POST", f"/api/auth/invitacion/{tok_inv}/aceptar", {"password": "123"})[0] == 400)
+check("tras el 400 el enlace sigue sirviendo", call("GET", f"/api/auth/invitacion/{tok_inv}")[0] == 200)
+s, r = call("POST", f"/api/auth/invitacion/{tok_inv}/aceptar", {"password": "ClaveF#2026x"})
+check("aceptar -> 200 con sesión de admin de su barbería", s == 200 and r["rol"] == "admin" and r["slug"] == "barberia-f" and r["token"], (s, r))
+check("la sesión recibida sirve en el panel", call("GET", "/api/admin/servicios", token=r["token"] if s == 200 else "x")[0] == 200)
+check("el enlace ya no sirve para consultar -> 404", call("GET", f"/api/auth/invitacion/{tok_inv}")[0] == 404)
+check("ni para aceptar de nuevo -> 404", call("POST", f"/api/auth/invitacion/{tok_inv}/aceptar", {"password": "OtraClave#2026"})[0] == 404)
+check("login normal con la contraseña elegida -> 200", call("POST", "/api/auth/login", {"email": "f@local.test", "password": "ClaveF#2026x"})[0] == 200)
+lista = call("GET", "/api/super/barberias", token=tok_super)[1]
+f = [b for b in lista if b["slug"] == "barberia-f"][0]
+check("el listado ya muestra a F con contraseña y sin invitación pendiente", f["duenioTienePassword"] is True and f["invitacionPendienteHasta"] is None, f)
+
+print("== Reenvío de invitación (olvidé mi contraseña)")
+check("generar invitación sin token -> 401", call("POST", f"/api/super/barberias/{id_f}/invitacion")[0] == 401)
+check("generar invitación siendo admin -> 403", call("POST", f"/api/super/barberias/{id_f}/invitacion", token=tok_demo)[0] == 403)
+check("generar invitación de una barbería inexistente -> 404", call("POST", "/api/super/barberias/99999/invitacion", token=tok_super)[0] == 404)
+s, i1 = call("POST", f"/api/super/barberias/{id_f}/invitacion", token=tok_super)
+check("generar invitación -> 200 con código y email", s == 200 and len(i1["token"]) >= 40 and i1["email"] == "f@local.test", (s, i1))
+check("mientras no se acepte, la contraseña vieja sigue valiendo", call("POST", "/api/auth/login", {"email": "f@local.test", "password": "ClaveF#2026x"})[0] == 200)
+s, i2 = call("POST", f"/api/super/barberias/{id_f}/invitacion", token=tok_super)
+check("una invitación nueva anula la anterior", call("GET", f"/api/auth/invitacion/{i1['token']}")[0] == 404 and call("GET", f"/api/auth/invitacion/{i2['token']}")[0] == 200)
+s, r = call("POST", f"/api/auth/invitacion/{i2['token']}/aceptar", {"password": "ClaveF#nueva2027"})
+check("aceptar el reenvío -> 200", s == 200, (s, r))
+check("la contraseña vieja deja de valer", call("POST", "/api/auth/login", {"email": "f@local.test", "password": "ClaveF#2026x"})[0] == 401)
+check("la nueva funciona", call("POST", "/api/auth/login", {"email": "f@local.test", "password": "ClaveF#nueva2027"})[0] == 200)
+
+print("== Invitación: barbería desactivada y aceptaciones simultáneas")
+s, i3 = call("POST", f"/api/super/barberias/{id_f}/invitacion", token=tok_super)
+call("PUT", f"/api/super/barberias/{id_f}/activa", {"activa": False}, tok_super)
+check("aceptar con la barbería desactivada -> 403", call("POST", f"/api/auth/invitacion/{i3['token']}/aceptar", {"password": "ClaveF#otra2028"})[0] == 403)
+call("PUT", f"/api/super/barberias/{id_f}/activa", {"activa": True}, tok_super)
+check("tras el 403 el enlace sigue vivo", call("GET", f"/api/auth/invitacion/{i3['token']}")[0] == 200)
+def aceptar(i):
+    return call("POST", f"/api/auth/invitacion/{i3['token']}/aceptar", {"password": f"ClaveSim#{i:02d}2029"})[0]
+with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+    codigos = list(ex.map(aceptar, range(8)))
+check("con 8 aceptaciones a la vez solo una gana", codigos.count(200) == 1 and codigos.count(404) == 7, sorted(codigos))
+
 print(f"\n{total - len(fallos)}/{total} pruebas OK")
 if fallos:
     print("FALLARON:", fallos)

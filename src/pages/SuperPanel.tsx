@@ -55,6 +55,15 @@ function Barberias({ email, onSalir }: { email: string; onSalir: () => void }) {
             <dl className="datos-creada">
               <dt>Enlace para clientes</dt>
               <dd><EnlaceCopiable url={`${origen}/b/${creada.slug}`} etiqueta="enlace para clientes" /></dd>
+              {creada.invitacion && (
+                <>
+                  <dt>Invitación del dueño</dt>
+                  <dd>
+                    <EnlaceCopiable url={creada.invitacion.enlace} etiqueta="enlace de invitación del dueño" />
+                    <span className="texto-suave">Es personal y de un solo uso, vence el {new Date(creada.invitacion.expiraEn).toLocaleDateString('es-UY')} y se muestra solo ahora. Si lo perdés, generá otro desde la ficha.</span>
+                  </dd>
+                </>
+              )}
               <dt>Acceso del dueño</dt>
               <dd>
                 <EnlaceCopiable url={`${origen}/acceso`} etiqueta="enlace de acceso del dueño" />
@@ -63,8 +72,14 @@ function Barberias({ email, onSalir }: { email: string; onSalir: () => void }) {
               <dt>Email del dueño</dt>
               <dd>{creada.adminEmail}</dd>
             </dl>
-            <p><strong>Próximo paso:</strong> avisale al dueño con este mensaje (la contraseña mandásela aparte). También podés entrar a gestionarla vos para revisar los servicios y horarios que trae por defecto, cargar más barberos y poner el WhatsApp.</p>
-            <MensajeBienvenida nombre={creada.nombre} slug={creada.slug} adminEmail={creada.adminEmail} />
+            <p>
+              <strong>Próximo paso:</strong>{' '}
+              {creada.invitacion
+                ? 'mandale al dueño este mensaje: trae el enlace para que elija su contraseña.'
+                : 'avisale al dueño con este mensaje (la contraseña mandásela aparte).'}
+              {' '}También podés entrar a gestionarla vos para revisar los servicios y horarios que trae por defecto, cargar más barberos y poner el WhatsApp.
+            </p>
+            <MensajeBienvenida nombre={creada.nombre} slug={creada.slug} adminEmail={creada.adminEmail} invitacion={creada.invitacion} />
             <div className="acciones">
               <button className="btn-primary btn-auto" onClick={() => void entrar(creada.id)}>Gestionar «{creada.nombre}»</button>
               <Link className="nav-link" to={`/super/barberias/${creada.id}`}>Ver ficha</Link>

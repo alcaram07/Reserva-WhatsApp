@@ -15,6 +15,7 @@ public class ReservaDbContext : DbContext
 
     public DbSet<Barberia> Barberias => Set<Barberia>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<Invitacion> Invitaciones => Set<Invitacion>();
     public DbSet<Reserva> Reservas => Set<Reserva>();
     public DbSet<Servicio> Servicios => Set<Servicio>();
     public DbSet<Horario> Horarios => Set<Horario>();
@@ -40,6 +41,14 @@ public class ReservaDbContext : DbContext
             e.Property(u => u.Rol).HasMaxLength(20).IsRequired();
             e.HasIndex(u => u.Email).IsUnique();
             e.HasOne(u => u.Barberia).WithMany().HasForeignKey(u => u.BarberiaId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Invitacion>(e =>
+        {
+            e.Property(i => i.TokenHash).HasMaxLength(64).IsRequired();
+            e.HasIndex(i => i.TokenHash).IsUnique();
+            e.HasIndex(i => i.UsuarioId);
+            e.HasOne(i => i.Usuario).WithMany().HasForeignKey(i => i.UsuarioId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Barbero>(e =>

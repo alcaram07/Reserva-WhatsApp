@@ -8,7 +8,7 @@ public static class BarberiaAlta
 {
     public static async Task<Barberia> CrearAsync(
         ReservaDbContext db, IPasswordHasher<Usuario> hasher, TimeProvider time,
-        string nombre, string slug, string adminEmail, string adminPassword, string? primerBarbero = null)
+        string nombre, string slug, string adminEmail, string? adminPassword, string? primerBarbero = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
 
@@ -25,7 +25,9 @@ public static class BarberiaAlta
         await db.SaveChangesAsync();
 
         var usuario = new Usuario { Email = adminEmail, Rol = Roles.Admin, BarberiaId = barberia.Id };
-        usuario.PasswordHash = hasher.HashPassword(usuario, adminPassword);
+        // Sin contraseña, el dueño la elige al aceptar la invitación (el que llama genera el enlace).
+        if (!string.IsNullOrEmpty(adminPassword))
+            usuario.PasswordHash = hasher.HashPassword(usuario, adminPassword);
         db.Usuarios.Add(usuario);
 
         db.Servicios.AddRange(

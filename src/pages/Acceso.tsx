@@ -28,7 +28,7 @@ export default function Acceso() {
             <li>Revisá que el email sea el mismo que te pasaron, sin espacios de más.</li>
             <li>La contraseña distingue mayúsculas y minúsculas. Con el ojito podés ver lo que escribiste.</li>
             <li>Si en este navegador quedó abierta otra cuenta, cerrá esa sesión o probá en una ventana de incógnito.</li>
-            <li>Si no recordás la contraseña, pedile a quien te dio de alta que te la restablezca: desde la plataforma se cambia en un momento.</li>
+            <li>Si no recordás la contraseña, pedile a quien te dio de alta que te mande un enlace nuevo para elegir otra: lo genera en un momento.</li>
             <li>Si la barbería fue desactivada, tampoco vas a poder entrar hasta que la reactiven.</li>
           </ul>
         </details>

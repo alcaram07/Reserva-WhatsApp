@@ -38,8 +38,10 @@ public record CrearBarberiaRequest(
     [Required, StringLength(100, MinimumLength = 2)] string Nombre,
     [Required] string Slug,
     [Required, EmailAddress, MaxLength(200)] string AdminEmail,
-    [Required, MinLength(8), MaxLength(200)] string AdminPassword,
+    [MinLength(8), MaxLength(200)] string? AdminPassword = null,
     [StringLength(100, MinimumLength = 2)] string? Barbero = null);
+
+public record AceptarInvitacionRequest([Required, MinLength(8), MaxLength(200)] string Password);
 
 public record EditarBarberiaRequest(
     [Required] string Slug,

@@ -119,6 +119,41 @@ namespace ReservaBackend.Migrations
                     b.ToTable("Horarios");
                 });
 
+            modelBuilder.Entity("ReservaBackend.Data.Invitacion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ConsumidaEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreadaEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiraEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("Invitaciones");
+                });
+
             modelBuilder.Entity("ReservaBackend.Data.Reserva", b =>
                 {
                     b.Property<int>("Id")
@@ -220,7 +255,6 @@ namespace ReservaBackend.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.Property<string>("PasswordHash")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("Rol")
@@ -254,6 +288,17 @@ namespace ReservaBackend.Migrations
                         .HasForeignKey("BarberiaId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ReservaBackend.Data.Invitacion", b =>
+                {
+                    b.HasOne("ReservaBackend.Data.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("ReservaBackend.Data.Reserva", b =>
