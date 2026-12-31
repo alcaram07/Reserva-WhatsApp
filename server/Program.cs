@@ -11,6 +11,7 @@ using Npgsql;
 using ReservaBackend.Auth;
 using ReservaBackend.Data;
 using ReservaBackend.Invitaciones;
+using ReservaBackend.Notificaciones;
 using ReservaBackend.Reservas;
 using ReservaBackend.Tenancy;
 
@@ -50,6 +51,16 @@ builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantCon
 builder.Services.AddScoped<ITenantContextSetter>(sp => sp.GetRequiredService<TenantContext>());
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IDetectorDeConcurrencia, DetectorDeConcurrenciaNpgsql>();
+// Avisos automáticos por WhatsApp Cloud API: solo se activan si están WHATSAPP_TOKEN y WHATSAPP_PHONE_NUMBER_ID.
+var whatsAppCloud = WhatsAppCloudOptions.Leer(config);
+builder.Services.AddSingleton(whatsAppCloud);
+builder.Services.AddSingleton(sp => new ColaDeAvisos(whatsAppCloud.Habilitado, sp.GetRequiredService<ILogger<ColaDeAvisos>>()));
+builder.Services.AddSingleton<IAvisosDeReserva>(sp => sp.GetRequiredService<ColaDeAvisos>());
+if (whatsAppCloud.Habilitado)
+{
+    builder.Services.AddHttpClient<IWhatsAppNotifier, WhatsAppCloudNotifier>(c => c.Timeout = TimeSpan.FromSeconds(15));
+    builder.Services.AddHostedService<AvisosWorker>();
+}
 builder.Services.AddScoped<IReservaService, ReservaService>();
 builder.Services.AddScoped<IInvitacionService, InvitacionService>();
 builder.Services.AddDbContext<ReservaDbContext>(options =>

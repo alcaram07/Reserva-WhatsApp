@@ -23,6 +23,8 @@ export interface BarberiaInfo {
   whatsapp: string
   prefijo: string
   capacidad: number
+  /** true: el servidor avisa solo a la barbería por WhatsApp; el cliente no necesita abrir WhatsApp. */
+  avisoAutomatico?: boolean
   servicios: Servicio[]
   barberos: Barbero[]
   horarios: Horario[]
