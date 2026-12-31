@@ -100,7 +100,8 @@ function Asistente({ info }: { info: BarberiaInfo }) {
     if (!servicio || !barbero) return
     // La pestaña se abre ahora, dentro del toque del cliente: si se abriera después de esperar al servidor,
     // los navegadores (sobre todo Safari en iPhone) la bloquearían. Se completa solo si la reserva se guardó.
-    const ventana = enlaceWhatsApp ? window.open('about:blank', '_blank') : null
+    // Si el servidor avisa solo a la barbería, no hace falta abrir WhatsApp.
+    const ventana = enlaceWhatsApp && !info.avisoAutomatico ? window.open('about:blank', '_blank') : null
     if (ventana) ventana.opener = null
     setEnviando(true)
     try {
@@ -154,14 +155,23 @@ function Asistente({ info }: { info: BarberiaInfo }) {
               <p><strong>Fecha:</strong> {fecha}</p>
               <p><strong>Hora:</strong> {hora}</p>
             </div>
-            {enlaceWhatsApp && (
+            {enlaceWhatsApp && info.avisoAutomatico && (
+              <p className="aviso-whatsapp" role="status">
+                Ya avisamos a la barbería de tu reserva: no tenés que hacer nada más.
+              </p>
+            )}
+            {enlaceWhatsApp && !info.avisoAutomatico && (
               <p className="aviso-whatsapp" role="status">
                 {whatsappAbierto
                   ? 'Abrimos WhatsApp con los datos de tu reserva. Tocá «Enviar» para avisar a la barbería.'
                   : 'Último paso: avisá a la barbería por WhatsApp para que te confirme.'}
               </p>
             )}
-            {enlaceWhatsApp ? (
+            {enlaceWhatsApp && info.avisoAutomatico ? (
+              <a className="enlace-boton" href={enlaceWhatsApp} target="_blank" rel="noopener noreferrer">
+                ¿Querés escribirles igual? Abrir WhatsApp
+              </a>
+            ) : enlaceWhatsApp ? (
               <a className="btn-whatsapp enlace-boton" href={enlaceWhatsApp} target="_blank" rel="noopener noreferrer">
                 <Send size={18} /> {whatsappAbierto ? 'Abrir WhatsApp de nuevo' : 'Avisar por WhatsApp'}
               </a>

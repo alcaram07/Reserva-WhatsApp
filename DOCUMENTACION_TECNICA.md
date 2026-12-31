@@ -32,7 +32,7 @@ Aplicación de reservas para barberías. **Una sola instalación** (un frontend,
 |---|---|
 | `POST /api/auth/login` `{email, password, slug?}` | público (límite 10/min por IP) |
 | `GET /api/auth/invitacion/{token}` · `POST /api/auth/invitacion/{token}/aceptar` `{password}` | público (mismo límite que el login). `GET` devuelve el email y el nombre de la barbería; `POST` fija la contraseña, consume el enlace y devuelve lo mismo que el login |
-| `GET /api/b/{slug}` · `GET /api/b/{slug}/ocupacion?fecha=` · `POST /api/b/{slug}/reservas` | público (reservas: 20/min por IP) |
+| `GET /api/b/{slug}` (incluye `avisoAutomatico`) · `GET /api/b/{slug}/ocupacion?fecha=` · `POST /api/b/{slug}/reservas` | público (reservas: 20/min por IP) |
 | `/api/admin/{reservas,servicios,barberos,horarios,config}` (servicios y barberos admiten `PUT /{id}`) | rol `admin` |
 | `/api/super/barberias` (GET devuelve además `barberos`, `servicios`, `horarios` y `whatsappConfigurado` de cada barbería, para mostrar qué le falta; POST con `barbero` = primer barbero) · `PUT .../{id}` (slug y email del admin) · `PUT .../{id}/activa` · `PUT .../{id}/password` · `POST .../{id}/invitacion` · `POST .../{id}/entrar` | rol `superadmin` |
 
@@ -83,6 +83,28 @@ En Development, `server/appsettings.Development.json` trae credenciales **solo d
 2. Al crearla aparece la tarjeta **«Barbería creada»** con el enlace para clientes (`/b/<slug>`), el del panel (`/admin`, igual para todas) y el email del dueño. Con el botón **Gestionar** (en la tarjeta o en la ficha de la barbería) el superadmin entra como admin al panel (`/admin`) de esa barbería; el cuadro **Primeros pasos** le indica qué falta (barberos, servicios, horarios, WhatsApp). Se completa en las pestañas Servicios, Barberos y Configuración (servicios y barberos se pueden crear, **editar** y borrar).
 3. Mandar al dueño el **mensaje de bienvenida** (botón *Copiar mensaje* o *Enviar por WhatsApp*, en la tarjeta «Barbería creada»). Trae su **enlace de invitación** (`/invitacion/<código>`, de un solo uso, vence a los 7 días y **se muestra una sola vez**), el email, los primeros pasos y el enlace para clientes, y nunca una contraseña. El dueño abre el enlace, elige su contraseña y queda dentro de su panel; después entra desde la portada → «Entrar a mi panel» (`/acceso`) y completa **WhatsApp** (con código de país, solo dígitos) y lo que falte.
 4. Sin correo transaccional todavía: si el dueño pierde el enlace o olvida la contraseña, el superadmin entra a su **ficha** → «Dueño y acceso / Avisar al dueño» y genera un enlace nuevo (el anterior deja de servir). También puede definir la contraseña a mano («Definir contraseña a mano»). La ficha muestra si el dueño ya eligió su contraseña, si hay una invitación pendiente o si venció. Desactivar una barbería bloquea su página pública y su login (los tokens vigentes dejan de funcionar al instante).
+
+## 📲 Avisos automáticos por WhatsApp (Cloud API de Meta)
+Al guardarse una reserva, el backend puede avisar solo al WhatsApp de la barbería, sin que el cliente toque «Enviar». Está **apagado por defecto**: se activa únicamente si existen las dos variables obligatorias. Sin ellas todo sigue como antes (el cliente abre WhatsApp con el mensaje armado).
+
+| Variable (Render → Environment) | Obligatoria | Qué es |
+|---|---|---|
+| `WHATSAPP_TOKEN` | sí | token permanente de un *usuario del sistema* de Meta Business (secreto: solo en Render) |
+| `WHATSAPP_PHONE_NUMBER_ID` | sí | ID del número emisor (panel de WhatsApp en developers.facebook.com, no es el teléfono) |
+| `WHATSAPP_TEMPLATE` | no (`nueva_reserva`) | nombre de la plantilla aprobada |
+| `WHATSAPP_TEMPLATE_LANG` | no (`es`) | código de idioma de la plantilla |
+| `WHATSAPP_API_VERSION` | no (`v21.0`) | versión de la Graph API |
+| `WHATSAPP_API_URL` | no | solo para pruebas con un Meta falso |
+
+**Plantilla** (categoría *Utility*, idioma español), con 7 variables en este orden: `{{1}}` barbería, `{{2}}` cliente, `{{3}}` teléfono del cliente, `{{4}}` servicio, `{{5}}` barbero, `{{6}}` fecha (dd/mm/aaaa), `{{7}}` hora. Ejemplo de texto: *«Nueva reserva en {{1}}: {{2}} ({{3}}) reservó {{4}} con {{5}} el {{6}} a las {{7}}.»*
+
+**Cómo funciona** (`server/Notificaciones/`): `ReservaService` encola un `AvisoReserva` cuando la reserva ya está guardada; `AvisosWorker` (servicio en segundo plano) lo envía con `WhatsAppCloudNotifier`. Una caída de Meta nunca demora ni hace fallar una reserva. Ante un error pasajero (red, 429, 5xx) reintenta 2 veces (a los 2 s y a los 10 s); ante uno definitivo (401 token inválido, plantilla inexistente, número inválido) no reintenta. Los fallos quedan en el log con el código de error de Meta (nunca el token ni teléfonos). La cola vive en memoria: si Render reinicia el servicio en ese instante, el aviso pendiente se pierde (la reserva sí queda guardada y visible en `/admin`).
+
+`GET /api/b/{slug}` informa `avisoAutomatico`: si es `true`, la pantalla de reserva no abre WhatsApp y muestra «Ya avisamos a la barbería» (con un enlace opcional para escribirles igual).
+
+**Puesta en marcha:** crear la app en Meta (producto WhatsApp), registrar el número emisor, enviar la plantilla a aprobación, generar el token permanente y cargar las dos variables en Render. Mientras el número esté en modo de prueba, Meta solo entrega a los números destinatarios que se agreguen a mano en el panel. Cada barbería debería aceptar recibir estos avisos y Meta cobra por mensaje de plantilla (ver la tarifa del país).
+
+**Prueba local:** `server/scripts/test_whatsapp.py` levanta un Meta falso en el puerto 9100 y comprueba el contenido del mensaje, los reintentos y que la reserva no falle (instrucciones de arranque en la cabecera del script).
 
 ## 🚀 Despliegue
 

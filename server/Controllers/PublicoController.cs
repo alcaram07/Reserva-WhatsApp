@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using ReservaBackend.Data;
 using ReservaBackend.Dtos;
+using ReservaBackend.Notificaciones;
 using ReservaBackend.Reservas;
 using ReservaBackend.Tenancy;
 
@@ -17,12 +18,14 @@ public class PublicoController : ControllerBase
     private readonly ReservaDbContext _db;
     private readonly ITenantContext _tenant;
     private readonly IReservaService _reservas;
+    private readonly IAvisosDeReserva _avisos;
 
-    public PublicoController(ReservaDbContext db, ITenantContext tenant, IReservaService reservas)
+    public PublicoController(ReservaDbContext db, ITenantContext tenant, IReservaService reservas, IAvisosDeReserva avisos)
     {
         _db = db;
         _tenant = tenant;
         _reservas = reservas;
+        _avisos = avisos;
     }
 
     /// <summary>Todo lo necesario para pintar el flujo de reserva en una sola petición.</summary>
@@ -44,6 +47,8 @@ public class PublicoController : ControllerBase
             whatsapp = barberia.WhatsApp,
             prefijo = barberia.Prefijo,
             capacidad = barberia.Capacidad,
+            // true: el servidor avisa solo a la barbería (sin depender de que el cliente toque «Enviar» en WhatsApp).
+            avisoAutomatico = _avisos.Habilitado && !string.IsNullOrWhiteSpace(barberia.WhatsApp),
             servicios,
             barberos,
             horarios,

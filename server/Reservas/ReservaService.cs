@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using ReservaBackend.Data;
 using ReservaBackend.Dtos;
+using ReservaBackend.Notificaciones;
 using ReservaBackend.Tenancy;
 
 namespace ReservaBackend.Reservas;
@@ -37,13 +38,15 @@ public class ReservaService : IReservaService
     private readonly ITenantContext _tenant;
     private readonly TimeProvider _time;
     private readonly IDetectorDeConcurrencia _concurrencia;
+    private readonly IAvisosDeReserva _avisos;
 
-    public ReservaService(ReservaDbContext db, ITenantContext tenant, TimeProvider time, IDetectorDeConcurrencia concurrencia)
+    public ReservaService(ReservaDbContext db, ITenantContext tenant, TimeProvider time, IDetectorDeConcurrencia concurrencia, IAvisosDeReserva avisos)
     {
         _db = db;
         _tenant = tenant;
         _time = time;
         _concurrencia = concurrencia;
+        _avisos = avisos;
     }
 
     public static bool FechaValida(string? fecha, out DateOnly valor) =>
@@ -68,7 +71,9 @@ public class ReservaService : IReservaService
         if (!await _db.Horarios.AnyAsync(h => h.Hora == request.Hora, ct))
             return ResultadoReserva.Invalida("El horario elegido no está disponible.");
 
-        var capacidad = await _db.Barberias.Where(b => b.Id == _tenant.BarberiaId).Select(b => b.Capacidad).FirstAsync(ct);
+        var barberia = await _db.Barberias.Where(b => b.Id == _tenant.BarberiaId)
+            .Select(b => new { b.Capacidad, b.Nombre, b.WhatsApp }).FirstAsync(ct);
+        var capacidad = barberia.Capacidad;
 
         try
         {
@@ -92,6 +97,10 @@ public class ReservaService : IReservaService
             _db.Reservas.Add(reserva);
             await _db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
+
+            // Ya está guardada: el aviso va a una cola y nunca demora ni rompe la reserva.
+            if (!string.IsNullOrWhiteSpace(barberia.WhatsApp))
+                _avisos.Encolar(new AvisoReserva(barberia.Nombre, barberia.WhatsApp, reserva.Nombre, reserva.Telefono, servicio, barbero, reserva.Fecha, reserva.Hora));
 
             return ResultadoReserva.Creada(reserva.Id);
         }
